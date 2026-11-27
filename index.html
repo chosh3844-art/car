@@ -27,8 +27,11 @@ body.withbar iframe{top:calc(54px + env(safe-area-inset-top));height:calc(100% -
 <div id="bar"><img src="icon-192.png" alt=""><span><b>앱으로 설치</b><br>홈 화면에 아이콘이 생깁니다</span><button id="inst">설치</button><button id="close" aria-label="닫기">×</button></div>
 <iframe id="app" title="하이트진로 청주공장 배차" allow="clipboard-write"></iframe>
 <script>
+/* 카카오톡 안에서 열면 휴대폰 인터넷 앱(삼성 인터넷·크롬·사파리)으로 자동으로 다시 엽니다 */
+if(/KAKAOTALK/i.test(navigator.userAgent)){try{location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)}catch(e){}}
 var APP_URL='https://script.google.com/macros/s/AKfycbxhhElzuJnL4DLbYSHBwhuatcDvoXlD9JLf9mt786BSE-5PWHkjcujaR6c4mVe3eEt-/exec';
-document.getElementById('app').src=APP_URL+'?w=1';
+var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!window.navigator.standalone;
+document.getElementById('app').src=APP_URL+'?w=1'+(standalone?'&app=1':'');
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
 var ev=null,bar=document.getElementById('bar');
 function hideBar(){bar.style.display='none';document.body.classList.remove('withbar')}
