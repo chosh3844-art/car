@@ -60,6 +60,9 @@ try{
   fetch(APP_URL+'?api=info',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){
     var c=(d&&FAC[d.code])?d.code:'';
     try{localStorage.setItem('fac_code',c)}catch(e){}
+    /* 인터넷 창으로 열었으면 그 공장 전용 앱 화면으로 옮겨 갑니다 (설치하면 그 공장 아이콘이 생김) */
+    var sa=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!window.navigator.standalone;
+    if(c&&!sa){location.replace(c+'/');return}
     if(c!==CODE){CODE=c;applyFactory(c)}
   }).catch(function(){});
 }catch(e){}

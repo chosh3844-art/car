@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>전주공장 배차</title>
+<link id="mf" rel="manifest" href="manifest.json">
+<script>/* 이 폴더는 하이트진로 전주공장 전용 앱입니다 */ var CODE="jeonju";</script>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0057b8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta id="atitle" name="apple-mobile-web-app-title" content="전주공장 배차">
+<style>
+html,body{margin:0;height:100%;background:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+#splash{position:fixed;inset:0;z-index:5;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}
+#splash img{width:132px;height:132px;border-radius:30px;box-shadow:0 6px 20px rgba(0,60,140,.18)}
+#splash b{font-size:23px;color:#0b2f66;text-align:center;line-height:1.35;padding:0 24px;word-break:keep-all}
+#splash span{font-size:14px;color:#5b6878}
+#splash.off{opacity:0;pointer-events:none}
+#bar{position:fixed;left:0;right:0;top:0;height:52px;padding-top:env(safe-area-inset-top);background:#fff;border-bottom:2px solid #0057b8;display:none;align-items:center;gap:10px;padding-left:12px;padding-right:8px;box-sizing:content-box;z-index:2}
+#bar img{width:34px;height:34px;border-radius:8px}
+#bar span{flex:1;font-size:15px;color:#16202b;line-height:1.3}
+#bar button{border:0;border-radius:10px;font:inherit;font-size:15px;min-height:40px;padding:0 14px;cursor:pointer}
+#inst{background:#0057b8;color:#fff;font-weight:700}
+#close{background:none;color:#5b6878;font-size:22px!important;padding:0 8px!important}
+iframe{position:fixed;left:0;right:0;bottom:0;top:env(safe-area-inset-top);width:100%;height:calc(100% - env(safe-area-inset-top));border:0;background:#fff}
+body.withbar iframe{top:calc(54px + env(safe-area-inset-top));height:calc(100% - 54px - env(safe-area-inset-top))}
+@media (prefers-reduced-motion:reduce){#splash{transition:none}}
+</style>
+</head>
+<body>
+<div id="splash"><img src="icon-512.png" alt=""><b id="spName">하이트진로 전주공장 배차관리</b><span>업무용 차량 배차 신청 · 불러오는 중…</span></div>
+<div id="bar"><img src="icon-192.png" alt=""><span><b>앱으로 설치</b><br>홈 화면에 아이콘이 생깁니다</span><button id="inst">설치</button><button id="close" aria-label="닫기">×</button></div>
+<iframe id="app" title="업무용 차량 배차 신청" allow="clipboard-write"></iframe>
+<script>
+/* 카카오톡 안에서 열면 휴대폰 인터넷 앱(삼성 인터넷·크롬·사파리)으로 자동으로 다시 엽니다 */
+if(/KAKAOTALK/i.test(navigator.userAgent)){try{location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)}catch(e){}}
+var APP_URL='https://script.google.com/macros/s/AKfycbxhhElzuJnL4DLbYSHBwhuatcDvoXlD9JLf9mt786BSE-5PWHkjcujaR6c4mVe3eEt-/exec';
+
+/* 시작 화면: 앱이 열리면 사라집니다 */
+var t0=Date.now(),sp=document.getElementById('splash');
+function hideSplash(){var w=Math.max(0,900-(Date.now()-t0));setTimeout(function(){sp.classList.add('off');setTimeout(function(){sp.style.display='none'},400)},w)}
+var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!window.navigator.standalone;
+var fr=document.getElementById('app');
+fr.addEventListener('load',hideSplash);
+setTimeout(hideSplash,7000);
+fr.src=APP_URL+'?w=1&f='+CODE+(standalone?'&app=1':'');
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+var ev=null,bar=document.getElementById('bar');
+function hideBar(){bar.style.display='none';document.body.classList.remove('withbar')}
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();ev=e;
+  try{if(localStorage.getItem('inst_closed_'+CODE))return}catch(x){}
+  bar.style.display='flex';document.body.classList.add('withbar');
+});
+document.getElementById('inst').addEventListener('click',function(){
+  if(!ev)return;hideBar();ev.prompt();ev.userChoice.then(function(){ev=null});
+});
+document.getElementById('close').addEventListener('click',function(){hideBar();try{localStorage.setItem('inst_closed_'+CODE,'1')}catch(x){}});
+window.addEventListener('appinstalled',hideBar);
+</script>
+</body>
+</html>
