@@ -2,170 +2,20 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>청주공장 배차</title>
-<link id="mf" rel="manifest" href="manifest.json">
-<script>/* 이 폴더는 하이트진로 청주공장 전용 앱입니다 */ var CODE="cheongju";</script>
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="theme-color" content="#0057b8">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta id="atitle" name="apple-mobile-web-app-title" content="청주공장 배차">
-<style>
-html,body{margin:0;height:100%;background:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
-#splash{position:fixed;inset:0;z-index:5;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .35s}
-#splash img{width:132px;height:132px;border-radius:30px;box-shadow:0 6px 20px rgba(0,60,140,.18)}
-#splash b{font-size:23px;color:#0b2f66;text-align:center;line-height:1.35;padding:0 24px;word-break:keep-all}
-#splash span{font-size:14px;color:#5b6878}
-#splash.off{opacity:0;pointer-events:none}
-#bar{position:fixed;left:0;right:0;top:0;height:52px;padding-top:env(safe-area-inset-top);background:#fff;border-bottom:2px solid #0057b8;display:none;align-items:center;gap:10px;padding-left:12px;padding-right:8px;box-sizing:content-box;z-index:2}
-#bar img{width:34px;height:34px;border-radius:8px}
-#bar span{flex:1;font-size:15px;color:#16202b;line-height:1.3}
-#bar button{border:0;border-radius:10px;font:inherit;font-size:15px;min-height:40px;padding:0 14px;cursor:pointer}
-#inst{background:#0057b8;color:#fff;font-weight:700}
-#close{background:none;color:#5b6878;font-size:22px!important;padding:0 8px!important}
-iframe{position:fixed;left:0;right:0;bottom:0;top:env(safe-area-inset-top);width:100%;height:calc(100% - env(safe-area-inset-top));border:0;background:#fff}
-body.withbar iframe{top:calc(54px + env(safe-area-inset-top));height:calc(100% - 54px - env(safe-area-inset-top))}
-@media (prefers-reduced-motion:reduce){#splash{transition:none}}
-</style>
-</head>
-<body>
-<div id="splash"><img src="icon-512.png" alt=""><b id="spName">하이트진로 청주공장 배차관리</b><span>업무용 차량 배차 신청 · 불러오는 중…</span></div>
-<div id="bar"><img src="icon-192.png" alt=""><span><b>앱으로 설치</b><br>홈 화면에 아이콘이 생깁니다</span><button id="inst">설치</button><button id="close" aria-label="닫기">×</button></div>
-<iframe id="app" title="업무용 차량 배차 신청" allow="clipboard-write"></iframe>
+<style>html,body{margin:0;height:100%;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#fff}div{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#0b2f66;text-align:center;padding:0 24px}img{width:120px;height:120px;border-radius:28px}a{color:#0057b8}</style>
 <script>
-/* 카카오톡 안에서 열면 휴대폰 인터넷 앱(삼성 인터넷·크롬·사파리)으로 자동으로 다시 엽니다 */
+/* 하이트진로 청주공장 앱 주소 (카톡·QR로 나눠 주는 주소)
+   → 이 휴대폰의 공장을 하이트진로 청주공장(으)로 기억하고, 앱 화면으로 바로 갑니다. */
 if(/KAKAOTALK/i.test(navigator.userAgent)){try{location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href)}catch(e){}}
-var APP_URL='https://script.google.com/macros/s/AKfycbxhhElzuJnL4DLbYSHBwhuatcDvoXlD9JLf9mt786BSE-5PWHkjcujaR6c4mVe3eEt-/exec';
-
-/* 시작 화면: 앱이 열리면 사라집니다 */
-var t0=Date.now(),sp=document.getElementById('splash');
-function hideSplash(){var w=Math.max(0,900-(Date.now()-t0));setTimeout(function(){sp.classList.add('off');setTimeout(function(){sp.style.display='none'},400)},w)}
-var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!window.navigator.standalone;
-var fr=document.getElementById('app');
-/* 아이콘 만들기로 열었을 때는 앱 화면을 나중에 불러와 아이콘 만들기가 빨라지게 합니다 */
-var ICONMODE=/[?&]icon=1/.test(location.search)&&!standalone;
-function loadApp(){if(fr.getAttribute('src'))return;fr.addEventListener('load',hideSplash);setTimeout(hideSplash,7000);fr.src=APP_URL+'?w=1&f='+CODE+(standalone?'&app=1':'');}
-if(ICONMODE){sp.style.display='none'}else{loadApp()}
-
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
-var ev=null,bar=document.getElementById('bar');
-function hideBar(){bar.style.display='none';document.body.classList.remove('withbar')}
-window.addEventListener('beforeinstallprompt',function(e){
-  e.preventDefault();ev=e;
-  try{if(localStorage.getItem('inst_closed_'+CODE))return}catch(x){}
-  bar.style.display='flex';document.body.classList.add('withbar');
-});
-document.getElementById('inst').addEventListener('click',function(){
-  if(!ev)return;hideBar();ev.prompt();ev.userChoice.then(function(){ev=null});
-});
-document.getElementById('close').addEventListener('click',function(){hideBar();try{localStorage.setItem('inst_closed_'+CODE,'1')}catch(x){}});
-window.addEventListener('appinstalled',hideBar);
+else{
+  try{localStorage.setItem('fac_code','cheongju');localStorage.removeItem('inst_closed')}catch(e){}
+  location.replace('../?f=cheongju&new=1');
+}
 </script>
-<script>var FBASE="../",IS_ROOT=false;</script>
-<style>
-#fsheet{position:fixed;inset:0;z-index:9;background:rgba(10,20,40,.45);display:none;align-items:flex-end;justify-content:center}
-#fsheet.on{display:flex}
-#fsheet .box{background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;max-height:92%;overflow:auto;font-size:16px;color:#16202b;line-height:1.55}
-#fsheet h3{margin:0 0 6px;font-size:20px;color:#0b2f66;display:flex;align-items:center;gap:10px}
-#fsheet h3 img{width:44px;height:44px;border-radius:10px}
-#fsheet .big{display:block;width:100%;border:0;border-radius:14px;background:#0057b8;color:#fff;font:inherit;font-size:18px;font-weight:700;min-height:56px;margin:12px 0 6px;text-align:center;text-decoration:none;line-height:56px;cursor:pointer}
-#fsheet .sub{display:block;width:100%;border:1px solid #c9d3e0;border-radius:12px;background:#f4f7fb;color:#16202b;font:inherit;min-height:46px;margin:8px 0 0;cursor:pointer}
-#fsheet ol{margin:8px 0 0;padding-left:22px}
-#fsheet .url{word-break:break-all;background:#f4f7fb;border-radius:10px;padding:8px 10px;font-size:14px;margin-top:8px}
-#fsheet .ok{background:#e8f6ec;color:#166534;border-radius:12px;padding:12px;margin-top:10px;font-weight:700}
-#fsheet .gray{color:#5b6878;font-size:14px}
-</style>
-<div id="fsheet" role="dialog" aria-modal="true"><div class="box" id="fbox"></div></div>
-<script>
-/* ── 공장 바꾸기 · 바탕화면 아이콘 만들기 (앱 안의 [설정]에서 부름) ── */
-var FNAMES={masan:'하이트진로 마산공장',jeonju:'하이트진로 전주공장',cheongju:'하이트진로 청주공장',icheon:'하이트진로 이천공장',gangwon:'하이트진로 강원공장',jinro:'진로소주'};
-var UA=navigator.userAgent,isAnd=/Android/i.test(UA),isIos=/iPhone|iPad|iPod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isSam=/SamsungBrowser/i.test(UA);
-function fRo(w){var c=w.charCodeAt(w.length-1)-0xAC00;if(c<0||c>11171)return '로';var j=c%28;return (j===0||j===8)?'로':'으로'}
-function fShort(c){return FNAMES[c].replace(/^하이트진로\s*/,'')}
-function fUrl(c,icon){return new URL(FBASE+c+'/',location.href).href+(icon?'?icon=1':'')}
-var fsheet=document.getElementById('fsheet'),fbox=document.getElementById('fbox');
-function fClose(){fsheet.classList.remove('on');if(typeof loadApp==='function')loadApp()}
-fsheet.addEventListener('click',function(e){if(e.target===fsheet)fClose()});
-function fCopy(t,btn){
-  function done(){btn.textContent='복사했습니다 ✔'}
-  try{navigator.clipboard.writeText(t).then(done,function(){old()})}catch(e){old()}
-  function old(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(x){}a.remove()}
-}
-function manualSteps(){
-  if(isIos)return '<ol><li>화면 아래(또는 위) <b>공유 단추(□↑)</b>를 누릅니다</li><li><b>[홈 화면에 추가]</b> → 오른쪽 위 <b>[추가]</b></li></ol>';
-  if(isSam)return '<ol><li>화면 아래 <b>메뉴(≡)</b>를 누릅니다</li><li><b>[현재 페이지 추가]</b> → <b>[홈 화면]</b>을 누릅니다<br><span class="gray">(주소 칸 옆 <b>설치(↓) 단추</b>가 보이면 그것을 눌러도 됩니다)</span></li></ol>';
-  return '<ol><li>화면 오른쪽 위 <b>⋮</b>(점 3개)를 누릅니다</li><li><b>[홈 화면에 추가]</b> 또는 <b>[앱 설치]</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>(또는 [추가])를 누릅니다</li></ol>';
-}
-/* ① 앱 안(이미 설치된 아이콘)에서 다른 공장 아이콘을 만들 때: 인터넷 창으로 보내야 함 */
-function sheetOutside(c){
-  var url=fUrl(c,true),h='<h3><img src="'+FBASE+c+'/icon-192.png" alt="">'+fShort(c)+' 아이콘 만들기</h3>';
-  h+='<div>바탕화면 아이콘은 <b>인터넷 창</b>에서 만들어집니다. 아래 단추를 누르면 '+(isIos?'사파리':isSam?'삼성 인터넷':'크롬')+'에 <b>'+FNAMES[c]+'</b> 화면이 열리고, 거기서 <b>[바탕화면에 아이콘 만들기]</b>를 누르면 됩니다.</div>';
-  if(isAnd){
-    var pkg=isSam?'com.sec.android.app.sbrowser':'com.android.chrome';
-    var it='intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end';
-    h+='<a class="big" id="fGo" href="'+it+'">'+(isSam?'삼성 인터넷':'크롬')+'에서 열기</a>';
-  }else{
-    h+='<a class="big" id="fGo" href="'+url+'" target="_blank" rel="noopener">'+(isIos?'사파리':'인터넷 창')+'에서 열기</a>';
-    if(isIos)h+='<div class="gray">사파리에서 열린 뒤: '+manualSteps().replace(/<\/?ol>/g,'').replace(/<li>/g,'· ').replace(/<\/li>/g,'<br>')+'</div>';
-  }
-  h+='<div style="margin-top:14px"><b>열리지 않으면</b> (어떤 휴대폰이든 이 방법은 됩니다)<ol><li><b>[주소 복사]</b>를 누릅니다</li><li>휴대폰의 <b>크롬(또는 삼성 인터넷·사파리)</b>을 직접 엽니다</li><li>맨 위 주소 칸을 길게 눌러 <b>[붙여넣기]</b> → 이동</li><li><b>[바탕화면에 아이콘 만들기]</b>를 누릅니다</li></ol></div>';
-  h+='<div class="url">'+url+'</div><button class="sub" id="fCp">주소 복사</button><button class="sub" id="fX">닫기</button>';
-  fbox.innerHTML=h;fsheet.classList.add('on');
-  document.getElementById('fCp').onclick=function(){fCopy(url,this)};
-  document.getElementById('fX').onclick=fClose;
-}
-/* ② 인터넷 창에서 이 공장 화면이 열렸을 때: 아이콘 만들기 */
-var fEv=null,fWant=false;
-var appWin=null,appOrigin='*';
-function toApp(m){try{if(appWin)appWin.postMessage(m,appOrigin)}catch(x){}}
-window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();fEv=e;toApp({t:'instReady',ready:true,code:CODE});if(fWant)sheetHere()});
-/* 앱 안의 [설치] 단추 → 바로 크롬 설치 창 */
-function promptNow(){
-  var e=fEv;if(!e)return false;fEv=null;
-  try{var pr=e.prompt();if(pr&&pr.catch)pr.catch(function(){fEv=e;fWant=true;sheetHere()});e.userChoice.then(function(r){var ok=r&&r.outcome==='accepted';toApp({t:'instResult',ok:ok,code:CODE});toApp({t:'instReady',ready:false,code:CODE});if(ok&&fWant){var x=document.getElementById('fRes');if(x)x.innerHTML='<div class="ok">✔ 설치했습니다. 앱스(앱 목록)와 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>'}})}catch(x){fEv=e;return false}
-  return true;
-}
-function sheetHere(){
-  fWant=true;
-  var h='<h3><img src="icon-192.png" alt="">'+fShort(CODE)+' 아이콘 만들기</h3>';
-  h+='<div>휴대폰 바탕화면에 <b>"'+fShort(CODE)+' 배차"</b> 아이콘을 만듭니다. 이 아이콘을 누르면 <b>'+FNAMES[CODE]+'</b>'+fRo(FNAMES[CODE])+'만 들어갑니다.</div>';
-  if(fEv){h+='<button class="big" id="fMake">설치</button><div class="gray">누른 뒤 나오는 창에서 <b>[설치]</b>를 한 번 더 누르면 끝입니다.</div>'}
-  else{h+='<div style="margin-top:12px"><b>바로 이렇게 만드세요</b>'+manualSteps()+'</div><div class="gray" style="margin-top:6px">이미 이 공장 아이콘이 있으면 메뉴에 [앱 설치] 대신 [열기]가 나옵니다. 바탕화면에서 아이콘을 찾아보세요.</div>'}
-  h+='<div id="fRes"></div><button class="sub" id="fX">닫기</button>';
-  fbox.innerHTML=h;fsheet.classList.add('on');
-  document.getElementById('fX').onclick=function(){fWant=false;fClose()};
-  var b=document.getElementById('fMake');
-  if(b&&fEv)b.onclick=function(){
-    var e=fEv;fEv=null;
-    try{var pr2=e.prompt();if(pr2&&pr2.catch)pr2.catch(function(){fEv=e;sheetHere()});e.userChoice.then(function(r){
-      if(r&&r.outcome==='accepted'){document.getElementById('fRes').innerHTML='<div class="ok">✔ 설치했습니다. 앱스(앱 목록)와 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>';b.remove();toApp({t:'instResult',ok:true,code:CODE})}
-      else{fWaited=true;sheetHere()}
-    })}catch(x){fWaited=true;sheetHere()}
-  };
-}
-var fWaited=false;
-if(/[?&]icon=1/.test(location.search)&&!standalone){
-  try{history.replaceState(null,'',location.pathname)}catch(x){}
-  sheetHere();
-}
-window.addEventListener('appinstalled',function(){fEv=null;toApp({t:'instReady',ready:false,code:CODE});toApp({t:'instResult',ok:true,code:CODE});if(fWant){var r=document.getElementById('fRes');if(r)r.innerHTML='<div class="ok">✔ 아이콘을 만들었습니다. 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>'}});
-/* 앱(아래 화면)에서 오는 요청 받기 */
-var F_ORIGIN=/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$|^https:\/\/script\.google\.com$/;
-window.addEventListener('message',function(e){
-  if(!F_ORIGIN.test(e.origin))return;
-  var d=e.data;if(!d||typeof d!=='object')return;
-  if(d.t==='ping'){appWin=e.source;appOrigin=e.origin;try{e.source.postMessage({t:'pong',v:3,standalone:standalone,code:CODE||'',ready:!!fEv},e.origin)}catch(x){}return}
-  if(d.t!=='fac'||!FNAMES[d.code])return;
-  if(d.act==='go'){location.href=fUrl(d.code,false);return}
-  if(d.act==='icon'){
-    if(standalone){sheetOutside(d.code);return}
-    if(d.code===CODE&&!IS_ROOT){if(!promptNow())sheetHere();return}
-    location.href=fUrl(d.code,true);
-  }
-});
-</script>
-
-</body>
+</head>
+<body><div><img src="icon-512.png" alt=""><b style="font-size:22px">하이트진로 청주공장 배차관리</b><span>여는 중…</span><a href="../?f=cheongju&amp;new=1">화면이 그대로면 여기를 누르세요</a></div></body>
 </html>
