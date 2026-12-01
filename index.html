@@ -109,10 +109,11 @@ window.addEventListener('appinstalled',hideBar);
 /* ── 공장 바꾸기 · 바탕화면 아이콘 만들기 (앱 안의 [설정]에서 부름) ── */
 var FNAMES={masan:'하이트진로 마산공장',jeonju:'하이트진로 전주공장',cheongju:'하이트진로 청주공장',icheon:'하이트진로 이천공장',gangwon:'하이트진로 강원공장',jinro:'진로소주'};
 var UA=navigator.userAgent,isAnd=/Android/i.test(UA),isIos=/iPhone|iPad|iPod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isSam=/SamsungBrowser/i.test(UA);
+function fRo(w){var c=w.charCodeAt(w.length-1)-0xAC00;if(c<0||c>11171)return '로';var j=c%28;return (j===0||j===8)?'로':'으로'}
 function fShort(c){return FNAMES[c].replace(/^하이트진로\s*/,'')}
 function fUrl(c,icon){return new URL(FBASE+c+'/',location.href).href+(icon?'?icon=1':'')}
 var fsheet=document.getElementById('fsheet'),fbox=document.getElementById('fbox');
-function fClose(){fsheet.classList.remove('on')}
+function fClose(){fsheet.classList.remove('on');if(typeof loadApp==='function')loadApp()}
 fsheet.addEventListener('click',function(e){if(e.target===fsheet)fClose()});
 function fCopy(t,btn){
   function done(){btn.textContent='복사했습니다 ✔'}
@@ -148,10 +149,9 @@ window.addEventListener('beforeinstallprompt',function(e){fEv=e;if(fWant)sheetHe
 function sheetHere(){
   fWant=true;
   var h='<h3><img src="icon-192.png" alt="">'+fShort(CODE)+' 아이콘 만들기</h3>';
-  h+='<div>휴대폰 바탕화면에 <b>"'+fShort(CODE)+' 배차"</b> 아이콘을 만듭니다. 이 아이콘을 누르면 <b>'+FNAMES[CODE]+'</b>으로만 들어갑니다.</div>';
-  if(fEv){h+='<button class="big" id="fMake">바탕화면에 아이콘 만들기</button>'}
-  else if(!isIos&&!isSam&&isAnd&&!fWaited){h+='<button class="big" id="fMake" disabled style="opacity:.6">준비 중… (잠시만요)</button>'}
-  else{h+='<div style="margin-top:12px"><b>이렇게 만드세요</b>'+manualSteps()+'</div><div class="gray" style="margin-top:6px">이미 이 공장 아이콘이 있으면 위 메뉴에 [앱 설치] 대신 [열기]가 나옵니다. 바탕화면에서 아이콘을 찾아보세요.</div>'}
+  h+='<div>휴대폰 바탕화면에 <b>"'+fShort(CODE)+' 배차"</b> 아이콘을 만듭니다. 이 아이콘을 누르면 <b>'+FNAMES[CODE]+'</b>'+fRo(FNAMES[CODE])+'만 들어갑니다.</div>';
+  if(fEv){h+='<button class="big" id="fMake">바탕화면에 아이콘 만들기</button><div class="gray">누른 뒤 나오는 창에서 <b>[설치]</b>를 누르면 끝입니다.</div>'}
+  else{h+='<div style="margin-top:12px"><b>바로 이렇게 만드세요</b>'+manualSteps()+'</div><div class="gray" style="margin-top:6px">이미 이 공장 아이콘이 있으면 메뉴에 [앱 설치] 대신 [열기]가 나옵니다. 바탕화면에서 아이콘을 찾아보세요.</div>'}
   h+='<div id="fRes"></div><button class="sub" id="fX">닫기</button>';
   fbox.innerHTML=h;fsheet.classList.add('on');
   document.getElementById('fX').onclick=function(){fWant=false;fClose()};
@@ -167,8 +167,7 @@ function sheetHere(){
 var fWaited=false;
 if(/[?&]icon=1/.test(location.search)&&!standalone){
   try{history.replaceState(null,'',location.pathname)}catch(x){}
-  setTimeout(function(){sheetHere()},300);
-  setTimeout(function(){fWaited=true;if(fWant&&!fEv)sheetHere()},3500);
+  sheetHere();
 }
 window.addEventListener('appinstalled',function(){if(fWant){var r=document.getElementById('fRes');if(r)r.innerHTML='<div class="ok">✔ 아이콘을 만들었습니다. 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>'}});
 /* 앱(아래 화면)에서 오는 요청 받기 */
