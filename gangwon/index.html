@@ -62,5 +62,102 @@ document.getElementById('inst').addEventListener('click',function(){
 document.getElementById('close').addEventListener('click',function(){hideBar();try{localStorage.setItem('inst_closed_'+CODE,'1')}catch(x){}});
 window.addEventListener('appinstalled',hideBar);
 </script>
+<script>var FBASE="../",IS_ROOT=false;</script>
+<style>
+#fsheet{position:fixed;inset:0;z-index:9;background:rgba(10,20,40,.45);display:none;align-items:flex-end;justify-content:center}
+#fsheet.on{display:flex}
+#fsheet .box{background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;max-height:92%;overflow:auto;font-size:16px;color:#16202b;line-height:1.55}
+#fsheet h3{margin:0 0 6px;font-size:20px;color:#0b2f66;display:flex;align-items:center;gap:10px}
+#fsheet h3 img{width:44px;height:44px;border-radius:10px}
+#fsheet .big{display:block;width:100%;border:0;border-radius:14px;background:#0057b8;color:#fff;font:inherit;font-size:18px;font-weight:700;min-height:56px;margin:12px 0 6px;text-align:center;text-decoration:none;line-height:56px;cursor:pointer}
+#fsheet .sub{display:block;width:100%;border:1px solid #c9d3e0;border-radius:12px;background:#f4f7fb;color:#16202b;font:inherit;min-height:46px;margin:8px 0 0;cursor:pointer}
+#fsheet ol{margin:8px 0 0;padding-left:22px}
+#fsheet .url{word-break:break-all;background:#f4f7fb;border-radius:10px;padding:8px 10px;font-size:14px;margin-top:8px}
+#fsheet .ok{background:#e8f6ec;color:#166534;border-radius:12px;padding:12px;margin-top:10px;font-weight:700}
+#fsheet .gray{color:#5b6878;font-size:14px}
+</style>
+<div id="fsheet" role="dialog" aria-modal="true"><div class="box" id="fbox"></div></div>
+<script>
+/* ── 공장 바꾸기 · 바탕화면 아이콘 만들기 (앱 안의 [설정]에서 부름) ── */
+var FNAMES={masan:'하이트진로 마산공장',jeonju:'하이트진로 전주공장',cheongju:'하이트진로 청주공장',icheon:'하이트진로 이천공장',gangwon:'하이트진로 강원공장',jinro:'진로소주'};
+var UA=navigator.userAgent,isAnd=/Android/i.test(UA),isIos=/iPhone|iPad|iPod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isSam=/SamsungBrowser/i.test(UA);
+function fShort(c){return FNAMES[c].replace(/^하이트진로\s*/,'')}
+function fUrl(c,icon){return new URL(FBASE+c+'/',location.href).href+(icon?'?icon=1':'')}
+var fsheet=document.getElementById('fsheet'),fbox=document.getElementById('fbox');
+function fClose(){fsheet.classList.remove('on')}
+fsheet.addEventListener('click',function(e){if(e.target===fsheet)fClose()});
+function fCopy(t,btn){
+  function done(){btn.textContent='복사했습니다 ✔'}
+  try{navigator.clipboard.writeText(t).then(done,function(){old()})}catch(e){old()}
+  function old(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(x){}a.remove()}
+}
+function manualSteps(){
+  if(isIos)return '<ol><li>화면 아래(또는 위) <b>공유 단추(□↑)</b>를 누릅니다</li><li><b>[홈 화면에 추가]</b> → 오른쪽 위 <b>[추가]</b></li></ol>';
+  if(isSam)return '<ol><li>화면 아래 <b>메뉴(≡)</b>를 누릅니다</li><li><b>[현재 페이지 추가]</b> → <b>[홈 화면]</b>을 누릅니다<br><span class="gray">(주소 칸 옆 <b>설치(↓) 단추</b>가 보이면 그것을 눌러도 됩니다)</span></li></ol>';
+  return '<ol><li>화면 오른쪽 위 <b>⋮</b>(점 3개)를 누릅니다</li><li><b>[홈 화면에 추가]</b> 또는 <b>[앱 설치]</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>(또는 [추가])를 누릅니다</li></ol>';
+}
+/* ① 앱 안(이미 설치된 아이콘)에서 다른 공장 아이콘을 만들 때: 인터넷 창으로 보내야 함 */
+function sheetOutside(c){
+  var url=fUrl(c,true),h='<h3><img src="'+FBASE+c+'/icon-192.png" alt="">'+fShort(c)+' 아이콘 만들기</h3>';
+  h+='<div>바탕화면 아이콘은 <b>인터넷 창</b>에서 만들어집니다. 아래 단추를 누르면 '+(isIos?'사파리':isSam?'삼성 인터넷':'크롬')+'에 <b>'+FNAMES[c]+'</b> 화면이 열리고, 거기서 <b>[바탕화면에 아이콘 만들기]</b>를 누르면 됩니다.</div>';
+  if(isAnd){
+    var pkg=isSam?'com.sec.android.app.sbrowser':'com.android.chrome';
+    var it='intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end';
+    h+='<a class="big" id="fGo" href="'+it+'">'+(isSam?'삼성 인터넷':'크롬')+'에서 열기</a>';
+  }else{
+    h+='<a class="big" id="fGo" href="'+url+'" target="_blank" rel="noopener">'+(isIos?'사파리':'인터넷 창')+'에서 열기</a>';
+    if(isIos)h+='<div class="gray">사파리에서 열린 뒤: '+manualSteps().replace(/<\/?ol>/g,'').replace(/<li>/g,'· ').replace(/<\/li>/g,'<br>')+'</div>';
+  }
+  h+='<div style="margin-top:14px"><b>열리지 않으면</b> (어떤 휴대폰이든 이 방법은 됩니다)<ol><li><b>[주소 복사]</b>를 누릅니다</li><li>휴대폰의 <b>크롬(또는 삼성 인터넷·사파리)</b>을 직접 엽니다</li><li>맨 위 주소 칸을 길게 눌러 <b>[붙여넣기]</b> → 이동</li><li><b>[바탕화면에 아이콘 만들기]</b>를 누릅니다</li></ol></div>';
+  h+='<div class="url">'+url+'</div><button class="sub" id="fCp">주소 복사</button><button class="sub" id="fX">닫기</button>';
+  fbox.innerHTML=h;fsheet.classList.add('on');
+  document.getElementById('fCp').onclick=function(){fCopy(url,this)};
+  document.getElementById('fX').onclick=fClose;
+}
+/* ② 인터넷 창에서 이 공장 화면이 열렸을 때: 아이콘 만들기 */
+var fEv=null,fWant=false;
+window.addEventListener('beforeinstallprompt',function(e){fEv=e;if(fWant)sheetHere()});
+function sheetHere(){
+  fWant=true;
+  var h='<h3><img src="icon-192.png" alt="">'+fShort(CODE)+' 아이콘 만들기</h3>';
+  h+='<div>휴대폰 바탕화면에 <b>"'+fShort(CODE)+' 배차"</b> 아이콘을 만듭니다. 이 아이콘을 누르면 <b>'+FNAMES[CODE]+'</b>으로만 들어갑니다.</div>';
+  if(fEv){h+='<button class="big" id="fMake">바탕화면에 아이콘 만들기</button>'}
+  else if(!isIos&&!isSam&&isAnd&&!fWaited){h+='<button class="big" id="fMake" disabled style="opacity:.6">준비 중… (잠시만요)</button>'}
+  else{h+='<div style="margin-top:12px"><b>이렇게 만드세요</b>'+manualSteps()+'</div><div class="gray" style="margin-top:6px">이미 이 공장 아이콘이 있으면 위 메뉴에 [앱 설치] 대신 [열기]가 나옵니다. 바탕화면에서 아이콘을 찾아보세요.</div>'}
+  h+='<div id="fRes"></div><button class="sub" id="fX">닫기</button>';
+  fbox.innerHTML=h;fsheet.classList.add('on');
+  document.getElementById('fX').onclick=function(){fWant=false;fClose()};
+  var b=document.getElementById('fMake');
+  if(b&&fEv)b.onclick=function(){
+    var e=fEv;fEv=null;
+    try{e.prompt();e.userChoice.then(function(r){
+      if(r&&r.outcome==='accepted'){document.getElementById('fRes').innerHTML='<div class="ok">✔ 아이콘을 만들었습니다. 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>';b.remove()}
+      else{fWaited=true;sheetHere()}
+    })}catch(x){fWaited=true;sheetHere()}
+  };
+}
+var fWaited=false;
+if(/[?&]icon=1/.test(location.search)&&!standalone){
+  try{history.replaceState(null,'',location.pathname)}catch(x){}
+  setTimeout(function(){sheetHere()},300);
+  setTimeout(function(){fWaited=true;if(fWant&&!fEv)sheetHere()},3500);
+}
+window.addEventListener('appinstalled',function(){if(fWant){var r=document.getElementById('fRes');if(r)r.innerHTML='<div class="ok">✔ 아이콘을 만들었습니다. 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>'}});
+/* 앱(아래 화면)에서 오는 요청 받기 */
+var F_ORIGIN=/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$|^https:\/\/script\.google\.com$/;
+window.addEventListener('message',function(e){
+  if(!F_ORIGIN.test(e.origin))return;
+  var d=e.data;if(!d||typeof d!=='object')return;
+  if(d.t==='ping'){try{e.source.postMessage({t:'pong',v:2,standalone:standalone,code:CODE||''},e.origin)}catch(x){}return}
+  if(d.t!=='fac'||!FNAMES[d.code])return;
+  if(d.act==='go'){location.href=fUrl(d.code,false);return}
+  if(d.act==='icon'){
+    if(standalone){sheetOutside(d.code);return}
+    if(d.code===CODE&&!IS_ROOT){sheetHere();return}
+    location.href=fUrl(d.code,true);
+  }
+});
+</script>
+
 </body>
 </html>
