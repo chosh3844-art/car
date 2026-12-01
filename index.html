@@ -101,8 +101,7 @@ var bar=document.getElementById('bar'),fsheet=document.getElementById('fsheet'),
 function hideBar(){bar.style.display='none';document.body.classList.remove('withbar')}
 window.addEventListener('beforeinstallprompt',function(e){
   e.preventDefault();fEv=e;toApp({t:'instReady',ready:true,code:CODE});
-  try{if(localStorage.getItem('inst_closed'))return}catch(x){}
-  bar.style.display='flex';document.body.classList.add('withbar');
+  /* 위쪽 '앱으로 설치' 막대는 쓰지 않음 (설치는 설치 창·[설정]에서) */
 });
 document.getElementById('inst').addEventListener('click',function(){hideBar();if(!promptNow())showManual()});
 document.getElementById('close').addEventListener('click',function(){hideBar();try{localStorage.setItem('inst_closed','1')}catch(x){}});
