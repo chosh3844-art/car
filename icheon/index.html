@@ -118,12 +118,20 @@ function sheetOutside(c){
 }
 /* ② 인터넷 창에서 이 공장 화면이 열렸을 때: 아이콘 만들기 */
 var fEv=null,fWant=false;
-window.addEventListener('beforeinstallprompt',function(e){fEv=e;if(fWant)sheetHere()});
+var appWin=null,appOrigin='*';
+function toApp(m){try{if(appWin)appWin.postMessage(m,appOrigin)}catch(x){}}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();fEv=e;toApp({t:'instReady',ready:true,code:CODE});if(fWant)sheetHere()});
+/* 앱 안의 [설치] 단추 → 바로 크롬 설치 창 */
+function promptNow(){
+  var e=fEv;if(!e)return false;fEv=null;
+  try{var pr=e.prompt();if(pr&&pr.catch)pr.catch(function(){fEv=e;fWant=true;sheetHere()});e.userChoice.then(function(r){var ok=r&&r.outcome==='accepted';toApp({t:'instResult',ok:ok,code:CODE});toApp({t:'instReady',ready:false,code:CODE});if(ok&&fWant){var x=document.getElementById('fRes');if(x)x.innerHTML='<div class="ok">✔ 설치했습니다. 앱스(앱 목록)와 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>'}})}catch(x){fEv=e;return false}
+  return true;
+}
 function sheetHere(){
   fWant=true;
   var h='<h3><img src="icon-192.png" alt="">'+fShort(CODE)+' 아이콘 만들기</h3>';
   h+='<div>휴대폰 바탕화면에 <b>"'+fShort(CODE)+' 배차"</b> 아이콘을 만듭니다. 이 아이콘을 누르면 <b>'+FNAMES[CODE]+'</b>'+fRo(FNAMES[CODE])+'만 들어갑니다.</div>';
-  if(fEv){h+='<button class="big" id="fMake">바탕화면에 아이콘 만들기</button><div class="gray">누른 뒤 나오는 창에서 <b>[설치]</b>를 누르면 끝입니다.</div>'}
+  if(fEv){h+='<button class="big" id="fMake">설치</button><div class="gray">누른 뒤 나오는 창에서 <b>[설치]</b>를 한 번 더 누르면 끝입니다.</div>'}
   else{h+='<div style="margin-top:12px"><b>바로 이렇게 만드세요</b>'+manualSteps()+'</div><div class="gray" style="margin-top:6px">이미 이 공장 아이콘이 있으면 메뉴에 [앱 설치] 대신 [열기]가 나옵니다. 바탕화면에서 아이콘을 찾아보세요.</div>'}
   h+='<div id="fRes"></div><button class="sub" id="fX">닫기</button>';
   fbox.innerHTML=h;fsheet.classList.add('on');
@@ -131,8 +139,8 @@ function sheetHere(){
   var b=document.getElementById('fMake');
   if(b&&fEv)b.onclick=function(){
     var e=fEv;fEv=null;
-    try{e.prompt();e.userChoice.then(function(r){
-      if(r&&r.outcome==='accepted'){document.getElementById('fRes').innerHTML='<div class="ok">✔ 아이콘을 만들었습니다. 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>';b.remove()}
+    try{var pr2=e.prompt();if(pr2&&pr2.catch)pr2.catch(function(){fEv=e;sheetHere()});e.userChoice.then(function(r){
+      if(r&&r.outcome==='accepted'){document.getElementById('fRes').innerHTML='<div class="ok">✔ 설치했습니다. 앱스(앱 목록)와 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>';b.remove();toApp({t:'instResult',ok:true,code:CODE})}
       else{fWaited=true;sheetHere()}
     })}catch(x){fWaited=true;sheetHere()}
   };
@@ -142,18 +150,18 @@ if(/[?&]icon=1/.test(location.search)&&!standalone){
   try{history.replaceState(null,'',location.pathname)}catch(x){}
   sheetHere();
 }
-window.addEventListener('appinstalled',function(){if(fWant){var r=document.getElementById('fRes');if(r)r.innerHTML='<div class="ok">✔ 아이콘을 만들었습니다. 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>'}});
+window.addEventListener('appinstalled',function(){fEv=null;toApp({t:'instReady',ready:false,code:CODE});toApp({t:'instResult',ok:true,code:CODE});if(fWant){var r=document.getElementById('fRes');if(r)r.innerHTML='<div class="ok">✔ 아이콘을 만들었습니다. 바탕화면에서 "'+fShort(CODE)+' 배차"를 확인하세요.</div>'}});
 /* 앱(아래 화면)에서 오는 요청 받기 */
 var F_ORIGIN=/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$|^https:\/\/script\.google\.com$/;
 window.addEventListener('message',function(e){
   if(!F_ORIGIN.test(e.origin))return;
   var d=e.data;if(!d||typeof d!=='object')return;
-  if(d.t==='ping'){try{e.source.postMessage({t:'pong',v:2,standalone:standalone,code:CODE||''},e.origin)}catch(x){}return}
+  if(d.t==='ping'){appWin=e.source;appOrigin=e.origin;try{e.source.postMessage({t:'pong',v:3,standalone:standalone,code:CODE||'',ready:!!fEv},e.origin)}catch(x){}return}
   if(d.t!=='fac'||!FNAMES[d.code])return;
   if(d.act==='go'){location.href=fUrl(d.code,false);return}
   if(d.act==='icon'){
     if(standalone){sheetOutside(d.code);return}
-    if(d.code===CODE&&!IS_ROOT){sheetHere();return}
+    if(d.code===CODE&&!IS_ROOT){if(!promptNow())sheetHere();return}
     location.href=fUrl(d.code,true);
   }
 });
