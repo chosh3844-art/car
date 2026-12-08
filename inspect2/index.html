@@ -862,6 +862,23 @@ function refinePaperQuad(D, W, H, quad, passes) {
   }
   return q;
 }
+/* 네모 네 변의 '면이 바뀌는 정도' 평균 (정밀 맞춤이 정말 나아졌는지 확인용) */
+function quadEdgeScore(D, W, H, q) {
+  var tot = 0, n = 0, c, A = [0, 0, 0], B = [0, 0, 0];
+  var smp = function (x, y, o) { var xi = clampi(Math.round(x), 0, W - 1), yi = clampi(Math.round(y), 0, H - 1), i = (yi * W + xi) * 4; for (c = 0; c < 3; c++) o[c] = D[i + c]; };
+  var cx = 0, cy = 0; q.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });
+  for (var sd = 0; sd < 4; sd++) {
+    var p0 = q[sd], p1 = q[(sd + 1) % 4], dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    if (((p0.x + p1.x) / 2 - cx) * nx + ((p0.y + p1.y) / 2 - cy) * ny < 0) { nx = -nx; ny = -ny; }
+    var h = Math.max(2, len / 250);
+    for (var k = 0; k < 40; k++) {
+      var t = 0.06 + 0.88 * k / 39, x = p0.x + dx * t, y = p0.y + dy * t;
+      smp(x - nx * h, y - ny * h, A); smp(x + nx * h, y + ny * h, B);
+      tot += Math.sqrt(Math.pow(A[0] - B[0], 2) + Math.pow(A[1] - B[1], 2) + Math.pow(A[2] - B[2], 2)); n++;
+    }
+  }
+  return n ? tot / n : 0;
+}
 function fitLine_(pts) {
   var n = pts.length; if (n < 2) return null;
   var mx = 0, my = 0, i; for (i = 0; i < n; i++) { mx += pts[i].x; my += pts[i].y; } mx /= n; my /= n;
@@ -1238,7 +1255,7 @@ function textDiff(sampleText, photoText) {
   return { sim: (n + m) ? Math.round(2 * lcs / (n + m) * 1000) / 10 : 100, changes: changes, aLen: n, bLen: m };
 }
 
-if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { detectPaper: detectPaper, refinePaperQuad: refinePaperQuad, solveHomography: solveHomography, warpQuadData: warpQuadData, computeDiffData: computeDiffData, refineQuad: refineQuad, autoAlign: autoAlign, coarseQuad: coarseQuad, textDiff: textDiff };
+if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { quadEdgeScore: quadEdgeScore, detectPaper: detectPaper, refinePaperQuad: refinePaperQuad, solveHomography: solveHomography, warpQuadData: warpQuadData, computeDiffData: computeDiffData, refineQuad: refineQuad, autoAlign: autoAlign, coarseQuad: coarseQuad, textDiff: textDiff };
 
 
 /* ======================= 기본 값 ======================= */
@@ -1724,16 +1741,9 @@ function paperInFrame(v, R, small) {
   var r = detectPaper(pixels(small), small.width, small.height);
   if (!r || r.score < 0.7 || r.area < 0.06) return null;
   var quad = r.quad.map(function (p) { return { x: p.x / f, y: p.y / f }; });
-  if (r.score >= 0.8) try {
-    if (!CAM.midC) CAM.midC = document.createElement('canvas');
-    var mc = CAM.midC, f2 = 800 / Math.max(R.vw, R.vh);
-    mc.width = Math.round(R.vw * f2); mc.height = Math.round(R.vh * f2);
-    mc.getContext('2d').drawImage(v, 0, 0, mc.width, mc.height);
-    var MD = pixels(mc), qm = refinePaperQuad(MD, mc.width, mc.height, quad.map(function (p) { return { x: p.x * f2, y: p.y * f2 }; }), 1);
-    var glare = glareFrac(MD, mc.width, mc.height, qm);
-    quad = qm.map(function (p) { return { x: p.x / f2, y: p.y / f2 }; });
-  } catch (e) { }
-  return { glare: glare || 0, quad: quad, score: r.score, touch: r.touch, good: r.score >= 0.85 && r.touch === 0 && r.area >= 0.1 };
+  var glare = 0;
+  try { glare = glareFrac(pixels(small), small.width, small.height, r.quad); } catch (e) { }
+  return { glare: glare, quad: quad, score: r.score, touch: r.touch, good: r.score >= 0.85 && r.touch === 0 && r.area >= 0.1 };
 }
 /* 빛 반사(하얗게 날아간 곳) 비율 : 네모 안쪽에서 세 색이 모두 거의 255인 점 */
 function glareFrac(D, W, H, quad) {
@@ -1760,9 +1770,11 @@ function paperInCanvas(c, hint) {
   if (!q0) return null;
   // 큰 사진에서 네 변을 직선으로 맞춰 모서리를 정밀하게
   try {
-    var b = toCanvas(c, 1600), kb = b.width / c.width;
-    var q1 = refinePaperQuad(pixels(b), b.width, b.height, q0.map(function (p) { return { x: p.x * kb, y: p.y * kb }; }), 2);
-    q0 = q1.map(function (p) { return { x: p.x / kb, y: p.y / kb }; });
+    var b = toCanvas(c, 1600), kb = b.width / c.width, BD = pixels(b);
+    var qb = q0.map(function (p) { return { x: p.x * kb, y: p.y * kb }; });
+    var q1 = refinePaperQuad(BD, b.width, b.height, qb, 2);
+    // 네 변이 실제 경계선에 더 잘 붙었을 때만 바꿈 (아니면 처음 찾은 값 그대로)
+    if (quadEdgeScore(BD, b.width, b.height, q1) >= quadEdgeScore(BD, b.width, b.height, qb) * 1.05) q0 = q1.map(function (p) { return { x: p.x / kb, y: p.y / kb }; });
   } catch (e) { }
   return q0.map(function (p) { return { x: clampi(p.x, 0, c.width), y: clampi(p.y, 0, c.height) }; });
 }
@@ -1777,7 +1789,7 @@ async function scanShot(img, hint) {
     var q = paperInCanvas(c, hq);
     busy(false);
     openSampleCorner(c, q);
-    try { if (q && glareFrac(pixels(c), c.width, c.height, q) > 0.015) toast('⚠ 사진에 빛 반사(하얗게 날아간 곳)가 있습니다.\n각도를 바꿔 다시 찍는 것을 권합니다.', 5000); } catch (e2) { }
+    try { if (q && glareFrac(pixels(c), c.width, c.height, q) > 0.08) toast('⚠ 사진에 빛 반사(하얗게 날아간 곳)가 있습니다.\n각도를 바꿔 다시 찍는 것을 권합니다.', 5000); } catch (e2) { }
   } catch (e) { busy(false); toast(errText(e), 4000); }
 }
 /* ---------- 카카오톡 등 앱 안 브라우저 : 카메라가 막혀 있으므로 크롬으로 열기 ---------- */
@@ -1917,17 +1929,12 @@ async function camLoop(id) {
       try { pq = paperInFrame(v, R, ps); } catch (e0) { }
       if (!CAM.on || CAM.loopId !== id) break;
       g.clearRect(0, 0, ov.width, ov.height);
-      if (pq && pq.good && pq.glare > 0.015) {
-        // 빛 반사가 있으면 자동 촬영하지 않음
-        CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
-        drawQuad(g, R, pq.quad, '#ffc107');
-        trackStable(null);
-        setCamStatus('빛 반사가 있습니다 — 휴대폰 각도를 조금 바꾸거나 조명을 피해 주세요', '');
-      } else if (pq && pq.good) {
+      if (pq && pq.good) {
         CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
         drawQuad(g, R, pq.quad, '#2ee66b');
         var go = trackStable(pq.quad);
-        setCamStatus(CAM.auto ? '✔ 테두리 찾음 — 가만히 계시면 자동 촬영' : '✔ 테두리를 찾았습니다 — 촬영하세요', 'ok');
+        if (pq.glare > 0.08) setCamStatus('✔ 테두리 찾음 · 빛 반사가 보이면 각도를 조금 바꿔 주세요', 'ok');
+        else setCamStatus(CAM.auto ? '✔ 테두리 찾음 — 가만히 계시면 자동 촬영' : '✔ 테두리를 찾았습니다 — 촬영하세요', 'ok');
         if (go) { camShoot(true); }
       } else if (pq) {
         // 찾긴 했지만 확실하지 않음 (노란색) — 자동 촬영은 안 하고 셔터는 눌러도 됨
