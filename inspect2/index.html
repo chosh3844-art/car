@@ -191,7 +191,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .tdiff ins { background:#fff3c4; color:#b26a00; text-decoration:none; font-weight:bold; padding:0 2px; }
   .sensCell { padding:4px 2px !important; }
   .sensCell .seg { margin:0 auto 3px; width:max-content; }
-  .sensCell .seg button { padding:5px 9px; font-size:12px; line-height:1.15; }
+  .sensCell .seg button { padding:5px 6px; font-size:12px; line-height:1.15; }
   .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   .seg button { border:0; background:#fff; padding:7px 12px; font-size:13px; font-family:inherit; }
   .seg button.on { background:var(--navy); color:#fff; font-weight:bold; }
@@ -252,7 +252,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div class="result-sum" id="resultSum"></div>
     <div id="cmpMsg"></div>
     <div id="ocrBox"></div>
-    <select id="sens" style="display:none"><option selected>높게</option><option>아주 높게</option></select>
+    <select id="sens" style="display:none"><option>낮게</option><option>중간</option><option selected>높게</option><option>아주 높게</option></select>
     <div class="actbar">
       <input id="inReason" maxlength="500" placeholder="불합격 사유 (예: 도수 표기 다름)">
       <div class="actrow">
@@ -798,6 +798,83 @@ function maskQuad_(m, W, H) {
   return { quad: quad, score: score, touch: touch, area: qa / N };
 }
 
+/* ---------- 테두리 모서리 정밀하게 맞추기 : 네 변마다 색이 확 바뀌는 선을 찾아 직선으로 맞춘 뒤 교차점 = 모서리 ---------- */
+function refinePaperQuad(D, W, H, quad, passes) {
+  var smp = function (x, y, o) {
+    x = clampi(x, 0, W - 1.001); y = clampi(y, 0, H - 1.001);
+    var x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, i = (y0 * W + x0) * 4, j = i + W * 4;
+    for (var c = 0; c < 3; c++) o[c] = (D[i + c] * (1 - fx) + D[i + 4 + c] * fx) * (1 - fy) + (D[j + c] * (1 - fx) + D[j + 4 + c] * fx) * fy;
+  };
+  var A = [0, 0, 0], B = [0, 0, 0], q = quad.map(function (p) { return { x: p.x, y: p.y }; });
+  passes = passes || 2;
+  for (var pass = 0; pass < passes; pass++) {
+    var cx = 0, cy = 0; q.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });
+    var lines = [];
+    for (var sd = 0; sd < 4; sd++) {
+      var p0 = q[sd], p1 = q[(sd + 1) % 4], dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy) || 1;
+      var tx = dx / len, ty = dy / len, nx = -ty, ny = tx;
+      var mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
+      if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }   // 바깥쪽 방향
+      var R = Math.max(4, Math.round(len * (pass ? 0.008 : 0.016))), h = Math.max(1.5, len / 400);
+      var pts = [], ns = 48;
+      for (var k = 0; k < ns; k++) {
+        var t = 0.06 + 0.88 * k / (ns - 1), bx = p0.x + dx * t, by = p0.y + dy * t;
+        var best = -1, bs = 0, prof = [], wn = Math.max(2, Math.round(R / 3)), cols = [];
+        // 선을 따라 색 값을 미리 읽어 둠 (바깥쪽 R+wn ~ 안쪽 -R-wn)
+        for (var s0 = -R - wn; s0 <= R + wn; s0++) { var cc = [0, 0, 0]; smp(bx + nx * s0, by + ny * s0, cc); cols.push(cc); }
+        for (var s2 = -R; s2 <= R; s2++) {
+          // 계단 모양 비교 : 안쪽 wn칸 평균과 바깥쪽 wn칸 평균의 색 차이 (무늬·글자 선보다 '면이 바뀌는 곳'을 찾음)
+          var ia = [0, 0, 0], oa = [0, 0, 0], base = s2 + R + wn;
+          for (var u0 = 1; u0 <= wn; u0++) { var ci = cols[base - u0], co = cols[base + u0]; for (var c3 = 0; c3 < 3; c3++) { ia[c3] += ci[c3]; oa[c3] += co[c3]; } }
+          var dd = Math.sqrt(Math.pow(ia[0] - oa[0], 2) + Math.pow(ia[1] - oa[1], 2) + Math.pow(ia[2] - oa[2], 2)) / wn;
+          prof.push(dd);
+        }
+        var mxv = 0; for (var u = 0; u < prof.length; u++) if (prof[u] > mxv) { mxv = prof[u]; best = u; }
+        if (mxv < 18) continue;
+        bs = best - R;
+        // 꼭짓점 근처 보정 (선 위 정확한 위치 : 앞뒤 값으로 소수점까지)
+        var f = 0;
+        if (best > 0 && best < prof.length - 1) { var a1 = prof[best - 1], a2 = prof[best], a3 = prof[best + 1], den = a1 - 2 * a2 + a3; if (den < 0) f = clampi(0.5 * (a1 - a3) / den, -0.5, 0.5); }
+        pts.push({ x: bx + nx * (bs + f), y: by + ny * (bs + f) });
+      }
+      if (pts.length < 10) { lines.push(null); continue; }
+      // 직선 맞추기 (벗어난 점은 빼고 다시)
+      var use = pts, L = null;
+      for (var it = 0; it < 4; it++) {
+        L = fitLine_(use); if (!L) break;
+        var res = pts.map(function (p) { return Math.abs((p.x - L.x) * L.nx + (p.y - L.y) * L.ny); });
+        var sr = res.slice().sort(function (a, b) { return a - b; }), med = sr[sr.length >> 1];
+        var lim = Math.max(1.5, med * 2.5);
+        var nu = pts.filter(function (p, i2) { return res[i2] <= lim; });
+        if (nu.length < 8) break;
+        use = nu;
+      }
+      lines.push(L && use.length >= Math.max(8, pts.length * 0.4) ? L : null);
+    }
+    var nq = [];
+    for (var c2 = 0; c2 < 4; c2++) {
+      var La = lines[(c2 + 3) % 4], Lb = lines[c2];
+      var ip = La && Lb ? lineX_(La, Lb) : null;
+      var old = q[c2], lim2 = Math.hypot(q[2].x - q[0].x, q[2].y - q[0].y) * 0.08;
+      nq.push(ip && Math.hypot(ip.x - old.x, ip.y - old.y) < lim2 && ip.x > -2 && ip.y > -2 && ip.x < W + 2 && ip.y < H + 2 ? { x: clampi(ip.x, 0, W), y: clampi(ip.y, 0, H) } : old);
+    }
+    q = nq;
+  }
+  return q;
+}
+function fitLine_(pts) {
+  var n = pts.length; if (n < 2) return null;
+  var mx = 0, my = 0, i; for (i = 0; i < n; i++) { mx += pts[i].x; my += pts[i].y; } mx /= n; my /= n;
+  var sxx = 0, sxy = 0, syy = 0; for (i = 0; i < n; i++) { var dx = pts[i].x - mx, dy = pts[i].y - my; sxx += dx * dx; sxy += dx * dy; syy += dy * dy; }
+  var th = 0.5 * Math.atan2(2 * sxy, sxx - syy), tx = Math.cos(th), ty = Math.sin(th);
+  return { x: mx, y: my, tx: tx, ty: ty, nx: -ty, ny: tx };
+}
+function lineX_(a, b) {
+  var den = a.tx * b.ty - a.ty * b.tx; if (Math.abs(den) < 1e-6) return null;
+  var t = ((b.x - a.x) * b.ty - (b.y - a.y) * b.tx) / den;
+  return { x: a.x + a.tx * t, y: a.y + a.ty * t };
+}
+
 /* 회색조 축소 (면적 평균) */
 function grayDown(src, sw, sh, f) {
   var w = Math.max(1, Math.round(sw * f)), h = Math.max(1, Math.round(sh * f));
@@ -1161,7 +1238,7 @@ function textDiff(sampleText, photoText) {
   return { sim: (n + m) ? Math.round(2 * lcs / (n + m) * 1000) / 10 : 100, changes: changes, aLen: n, bLen: m };
 }
 
-if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { detectPaper: detectPaper, solveHomography: solveHomography, warpQuadData: warpQuadData, computeDiffData: computeDiffData, refineQuad: refineQuad, autoAlign: autoAlign, coarseQuad: coarseQuad, textDiff: textDiff };
+if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { detectPaper: detectPaper, refinePaperQuad: refinePaperQuad, solveHomography: solveHomography, warpQuadData: warpQuadData, computeDiffData: computeDiffData, refineQuad: refineQuad, autoAlign: autoAlign, coarseQuad: coarseQuad, textDiff: textDiff };
 
 
 /* ======================= 기본 값 ======================= */
@@ -1474,6 +1551,7 @@ async function thumbInto(elId, photoId) {
 /* ======================= 시작 ======================= */
 async function init() {
   CAM.auto = store('pm_auto') !== '0';
+  (function () { var sv = store('pm_sens'); if (['낮게', '중간', '높게', '아주 높게'].indexOf(sv) >= 0) $('sens').value = sv; })();
   $('inspector').value = store('pm_inspector');
   $('inspector').addEventListener('change', function () { store('pm_inspector', $('inspector').value.trim()); });
   loadDone();
@@ -1645,22 +1723,61 @@ function paperInFrame(v, R, small) {
   small.getContext('2d').drawImage(v, 0, 0, small.width, small.height);
   var r = detectPaper(pixels(small), small.width, small.height);
   if (!r || r.score < 0.7 || r.area < 0.06) return null;
-  return { quad: r.quad.map(function (p) { return { x: p.x / f, y: p.y / f }; }), score: r.score, touch: r.touch, good: r.score >= 0.85 && r.touch === 0 && r.area >= 0.1 };
+  var quad = r.quad.map(function (p) { return { x: p.x / f, y: p.y / f }; });
+  if (r.score >= 0.8) try {
+    if (!CAM.midC) CAM.midC = document.createElement('canvas');
+    var mc = CAM.midC, f2 = 800 / Math.max(R.vw, R.vh);
+    mc.width = Math.round(R.vw * f2); mc.height = Math.round(R.vh * f2);
+    mc.getContext('2d').drawImage(v, 0, 0, mc.width, mc.height);
+    var MD = pixels(mc), qm = refinePaperQuad(MD, mc.width, mc.height, quad.map(function (p) { return { x: p.x * f2, y: p.y * f2 }; }), 1);
+    var glare = glareFrac(MD, mc.width, mc.height, qm);
+    quad = qm.map(function (p) { return { x: p.x / f2, y: p.y / f2 }; });
+  } catch (e) { }
+  return { glare: glare || 0, quad: quad, score: r.score, touch: r.touch, good: r.score >= 0.85 && r.touch === 0 && r.area >= 0.1 };
+}
+/* 빛 반사(하얗게 날아간 곳) 비율 : 네모 안쪽에서 세 색이 모두 거의 255인 점 */
+function glareFrac(D, W, H, quad) {
+  var xs = quad.map(function (p) { return p.x; }), ys = quad.map(function (p) { return p.y; });
+  var x0 = Math.max(0, Math.floor(Math.min.apply(null, xs))), x1 = Math.min(W - 1, Math.ceil(Math.max.apply(null, xs)));
+  var y0 = Math.max(0, Math.floor(Math.min.apply(null, ys))), y1 = Math.min(H - 1, Math.ceil(Math.max.apply(null, ys)));
+  var inside = function (x, y) {
+    for (var i = 0; i < 4; i++) { var a = quad[i], b = quad[(i + 1) % 4]; if ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) < 0) return false; }
+    return true;
+  };
+  var n = 0, g = 0, st = Math.max(1, Math.round((x1 - x0) / 160));
+  for (var y = y0; y <= y1; y += st) for (var x = x0; x <= x1; x += st) {
+    if (!inside(x, y)) continue; n++;
+    var i2 = (y * W + x) * 4; if (D[i2] >= 250 && D[i2 + 1] >= 250 && D[i2 + 2] >= 250) g++;
+  }
+  return n ? g / n : 0;
 }
 /* 사진 전체에서 테두리 찾기 → 사진 좌표 */
-function paperInCanvas(c) {
+function paperInCanvas(c, hint) {
+  var q0 = null;
   var t = toCanvas(c, 420), r = detectPaper(pixels(t), t.width, t.height);
-  if (!r || r.score < 0.8) return null;
-  var k = c.width / t.width;
-  return r.quad.map(function (p) { return { x: clampi(p.x * k, 0, c.width), y: clampi(p.y * k, 0, c.height) }; });
-}
-async function scanShot(img) {
-  busy(true, '테두리 찾는 중…'); await sleep(30);
+  if (r && r.score >= 0.8) { var k = c.width / t.width; q0 = r.quad.map(function (p) { return { x: p.x * k, y: p.y * k }; }); }
+  else if (hint) q0 = hint;
+  if (!q0) return null;
+  // 큰 사진에서 네 변을 직선으로 맞춰 모서리를 정밀하게
   try {
-    var c = toCanvas(img, 2000);
-    var q = paperInCanvas(c);
+    var b = toCanvas(c, 1600), kb = b.width / c.width;
+    var q1 = refinePaperQuad(pixels(b), b.width, b.height, q0.map(function (p) { return { x: p.x * kb, y: p.y * kb }; }), 2);
+    q0 = q1.map(function (p) { return { x: p.x / kb, y: p.y / kb }; });
+  } catch (e) { }
+  return q0.map(function (p) { return { x: clampi(p.x, 0, c.width), y: clampi(p.y, 0, c.height) }; });
+}
+async function scanShot(img, hint) {
+  busy(true, '테두리 정밀하게 맞추는 중…'); await sleep(30);
+  try {
+    var c = toCanvas(img, 2000), hq = null;
+    // 촬영 직전 화면에서 찾은 테두리 (사진 비율이 같을 때만 사용)
+    if (hint && hint.vw && Math.abs(c.width / c.height - hint.vw / hint.vh) < 0.02) {
+      var k = c.width / hint.vw; hq = hint.quad.map(function (p) { return { x: p.x * k, y: p.y * k }; });
+    }
+    var q = paperInCanvas(c, hq);
     busy(false);
     openSampleCorner(c, q);
+    try { if (q && glareFrac(pixels(c), c.width, c.height, q) > 0.015) toast('⚠ 사진에 빛 반사(하얗게 날아간 곳)가 있습니다.\n각도를 바꿔 다시 찍는 것을 권합니다.', 5000); } catch (e2) { }
   } catch (e) { busy(false); toast(errText(e), 4000); }
 }
 /* ---------- 카카오톡 등 앱 안 브라우저 : 카메라가 막혀 있으므로 크롬으로 열기 ---------- */
@@ -1800,8 +1917,14 @@ async function camLoop(id) {
       try { pq = paperInFrame(v, R, ps); } catch (e0) { }
       if (!CAM.on || CAM.loopId !== id) break;
       g.clearRect(0, 0, ov.width, ov.height);
-      if (pq && pq.good) {
-        CAM.live = { quad: pq.quad, t: Date.now() };
+      if (pq && pq.good && pq.glare > 0.015) {
+        // 빛 반사가 있으면 자동 촬영하지 않음
+        CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
+        drawQuad(g, R, pq.quad, '#ffc107');
+        trackStable(null);
+        setCamStatus('빛 반사가 있습니다 — 휴대폰 각도를 조금 바꾸거나 조명을 피해 주세요', '');
+      } else if (pq && pq.good) {
+        CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
         drawQuad(g, R, pq.quad, '#2ee66b');
         var go = trackStable(pq.quad);
         setCamStatus(CAM.auto ? '✔ 테두리 찾음 — 가만히 계시면 자동 촬영' : '✔ 테두리를 찾았습니다 — 촬영하세요', 'ok');
@@ -1901,7 +2024,7 @@ async function camShoot(auto) {
   CAM.shooting = false; CAM.stableN = 0; CAM.prevQ = null;
   var mode = CAM.mode;
   closeCam();
-  if (mode === 'scan') { await scanShot(img); return; }
+  if (mode === 'scan') { await scanShot(img, hint); return; }
   await usePhoto(img, useHint && hint && !hint.paper ? hint : null);
 }
 async function camFallbackPick(capture) {
@@ -2183,11 +2306,15 @@ function setFinal(v) {
 
 function sensCell() {
   var v = $('sens').value;
-  return '<div class="sensCell"><div class="seg" id="sensSeg"><button class="' + (v === '높게' ? 'on' : '') + '" onclick="setSens(\'높게\')">높게</button><button class="' + (v === '아주 높게' ? 'on' : '') + '" onclick="setSens(\'아주 높게\')">아주<br>높게</button></div>찾는 민감도</div>';
+  var L = [['낮게', '낮게'], ['중간', '중간'], ['높게', '높게'], ['아주 높게', '아주<br>높게']];
+  return '<div class="sensCell"><div class="seg" id="sensSeg">' + L.map(function (o) {
+    return '<button data-v="' + o[0] + '" class="' + (v === o[0] ? 'on' : '') + '" onclick="setSens(\'' + o[0] + '\')">' + o[1] + '</button>';
+  }).join('') + '</div>찾는 민감도</div>';
 }
 function setSens(v) {
   $('sens').value = v;
-  document.querySelectorAll('#sensSeg button').forEach(function (b) { b.classList.toggle('on', b.textContent === v); });
+  document.querySelectorAll('#sensSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
+  store('pm_sens', v);
   rerunDiff();
 }
 function navGo(t) {
