@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3864">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="입고검사">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>포장자재 입고검사</title>
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+/* 카카오톡 안에서 열면 카메라가 잘 안 되므로 휴대폰 기본 브라우저로 다시 열기 */
+if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); } catch (e) { } }
+</script>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  html, body { margin:0; height:100%; background:#1f3864; overflow:hidden; font-family:"맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
+  #app { position:fixed; inset:0; width:100%; height:100%; border:0; background:#f3f6fa; }
+  #splash { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; gap:14px; transition:opacity .3s; }
+  #splash img { width:96px; height:96px; border-radius:22px; }
+  #splash .sp { width:30px; height:30px; border:4px solid rgba(255,255,255,.3); border-top-color:#fff; border-radius:50%; animation:r .9s linear infinite; }
+  @keyframes r { to { transform:rotate(360deg); } }
+  #install { position:fixed; left:50%; bottom:calc(76px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); background:#2b8fd6; color:#fff; border:0; border-radius:24px; padding:11px 18px; font-size:15px; font-weight:bold; box-shadow:0 4px 12px rgba(0,0,0,.3); display:none; z-index:10; font-family:inherit; }
+  #install .x { margin-left:10px; opacity:.8; }
+</style>
+</head>
+<body>
+<div id="splash"><img src="icon-192.png" alt=""><div style="font-size:18px;font-weight:bold">포장자재 입고검사</div><div class="sp"></div></div>
+<!-- 실제 앱(구글 웹 앱)을 화면 가득 넣음 : 카메라 사용 허용 -->
+<iframe id="app" allow="camera *; clipboard-write *; fullscreen *"
+  src="https://script.google.com/macros/s/AKfycbzqRKLJKxrMLS0zR7QjT3GX3WQ_KSPs-CN-15S-IHlOR9uxa4ANTN8jcWw1XuTzNVE8vg/exec"></iframe>
+<button id="install">📲 휴대폰에 앱으로 설치<span class="x" id="installX">✕</span></button>
+<script>
+  var fr = document.getElementById('app'), sp = document.getElementById('splash');
+  fr.style.visibility = 'hidden';
+  fr.addEventListener('load', function () { fr.style.visibility = 'visible'; sp.style.opacity = '0'; setTimeout(function () { sp.style.display = 'none'; }, 300); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
+  // 앱 설치 버튼 (안드로이드 크롬)
+  var deferred = null, btn = document.getElementById('install');
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    try { if (localStorage.getItem('pm_install_hide') === '1') return; } catch (x) { }
+    btn.style.display = 'block';
+  });
+  btn.addEventListener('click', function (e) {
+    if (e.target.id === 'installX') { btn.style.display = 'none'; try { localStorage.setItem('pm_install_hide', '1'); } catch (x) { } return; }
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.finally(function () { deferred = null; btn.style.display = 'none'; });
+  });
+  window.addEventListener('appinstalled', function () { btn.style.display = 'none'; });
+</script>
+</body>
+</html>

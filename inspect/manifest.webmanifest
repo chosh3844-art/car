@@ -1,0 +1,16 @@
+{
+  "name": "포장자재 입고검사",
+  "short_name": "입고검사",
+  "description": "하이트진로 청주공장 포장자재 한도견본 비교 검사",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f3864",
+  "theme_color": "#1f3864",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
