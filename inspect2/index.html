@@ -1716,15 +1716,16 @@ function toggleAuto() { CAM.auto = !CAM.auto; store('pm_auto', CAM.auto ? '1' : 
 function autoBtn() { var b = $('camAuto'); if (!b) return; b.textContent = CAM.auto ? '자동 촬영 켬' : '자동 촬영 끔'; b.classList.toggle('on', CAM.auto); }
 function setArm(p) { var b = $('camShutter'); if (b) b.style.setProperty('--p', String(Math.max(0, Math.min(1, p)))); }
 /* 네 모서리가 거의 움직이지 않으면 '가만히 있음' */
-function trackStable(quad) {
+function trackStable(quad, need) {
+  need = need || AUTO_N;
   if (!quad) { CAM.stableN = 0; CAM.prevQ = null; setArm(0); return false; }
   var diag = Math.hypot(quad[2].x - quad[0].x, quad[2].y - quad[0].y) || 1, mv = 0;
   if (CAM.prevQ) for (var i = 0; i < 4; i++) mv = Math.max(mv, Math.hypot(quad[i].x - CAM.prevQ[i].x, quad[i].y - CAM.prevQ[i].y));
   CAM.stableN = CAM.prevQ && mv / diag < 0.025 ? CAM.stableN + 1 : (mv / diag < 0.06 ? Math.max(0, CAM.stableN - 1) : 0);
   CAM.prevQ = quad;
   if (!CAM.auto) { setArm(0); return false; }
-  setArm(CAM.stableN / AUTO_N);
-  return CAM.stableN >= AUTO_N;
+  setArm(CAM.stableN / need);
+  return CAM.stableN >= need;
 }
 function drawQuad(g, R, quad, color) {
   var sq = quad.map(function (p) { return { x: R.x + p.x * R.s, y: R.y + p.y * R.s }; });
@@ -1743,7 +1744,7 @@ function paperInFrame(v, R, small) {
   var quad = r.quad.map(function (p) { return { x: p.x / f, y: p.y / f }; });
   var glare = 0;
   try { glare = glareFrac(pixels(small), small.width, small.height, r.quad); } catch (e) { }
-  return { glare: glare, quad: quad, score: r.score, touch: r.touch, good: r.score >= 0.85 && r.touch === 0 && r.area >= 0.1 };
+  return { glare: glare, quad: quad, score: r.score, touch: r.touch, good: r.score >= 0.8 && r.touch === 0 && r.area >= 0.08 };
 }
 /* 빛 반사(하얗게 날아간 곳) 비율 : 네모 안쪽에서 세 색이 모두 거의 255인 점 */
 function glareFrac(D, W, H, quad) {
@@ -1936,12 +1937,18 @@ async function camLoop(id) {
         if (pq.glare > 0.08) setCamStatus('✔ 테두리 찾음 · 빛 반사가 보이면 각도를 조금 바꿔 주세요', 'ok');
         else setCamStatus(CAM.auto ? '✔ 테두리 찾음 — 가만히 계시면 자동 촬영' : '✔ 테두리를 찾았습니다 — 촬영하세요', 'ok');
         if (go) { camShoot(true); }
+      } else if (pq && !pq.touch) {
+        // 확실하지는 않지만 네모 모양 (노란색) — 조금 더 오래 가만히 있으면 자동 촬영 (찍은 뒤 테두리 확인 화면에서 고칠 수 있음)
+        CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
+        drawQuad(g, R, pq.quad, '#ffc107');
+        var goY = trackStable(pq.quad, AUTO_N * 2);
+        setCamStatus(CAM.auto ? '테두리 찾는 중 — 가만히 계시면 자동 촬영 (바탕이 어두우면 더 정확)' : '테두리가 흐릿합니다 — 어두운 바탕 위에 놓아 주세요', '');
+        if (goY) camShoot(true);
       } else if (pq) {
-        // 찾긴 했지만 확실하지 않음 (노란색) — 자동 촬영은 안 하고 셔터는 눌러도 됨
-        CAM.live = { quad: pq.quad, t: Date.now() };
+        CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
         drawQuad(g, R, pq.quad, '#ffc107');
         trackStable(null);
-        setCamStatus(pq.touch ? '견본이 화면 끝에 닿았습니다 — 조금 멀리서 찍어 주세요' : '테두리가 흐릿합니다 — 견본을 어두운 바탕 위에 놓아 주세요', '');
+        setCamStatus('견본이 화면 끝에 닿았습니다 — 조금 멀리서 찍어 주세요', '');
       } else {
         trackStable(null);
         setCamStatus('견본 전체가 보이게 조금 멀리서 비춰 주세요 (바탕은 어두운 색)', '');
