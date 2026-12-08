@@ -350,9 +350,10 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       </div>
       <div class="cmp sample" style="margin-top:10px"><div class="box" id="smPhoto"><span class="hint">사진 없음</span></div></div>
       <button class="btn line" id="smCropBtn" onclick="cropSamplePhoto()" style="display:none">✂ 견본 테두리 다시 맞추기</button>
-      <div class="msg info">자동 비교가 정확하려면 <b>견본 사진에 견본만 꽉 차게</b> 나와야 합니다. 바탕이 같이 찍혔으면 [테두리에 맞춰 자르기]를 눌러 주세요. 스캔한 그림 파일을 올려도 됩니다.</div>
+      <div class="msg info">자동 비교가 정확하려면 <b>견본 사진에 견본만 꽉 차게</b> 나와야 합니다. 바탕이 같이 찍혔으면 [견본 테두리 다시 맞추기]를 눌러 주세요.</div>
     </div>
     <button class="btn" onclick="saveSample()">저장</button>
+    <button class="btn line" id="smDelBtn" onclick="askDeleteSample()" style="display:none;color:#c62828;border-color:#c62828">🗑 이 한도견본 삭제</button>
   </section>
 </main>
 
@@ -378,6 +379,13 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div class="csamp" id="camSampBox"><div id="camSample" onclick="var i=this.querySelector('img');if(i)zoom(i.src)"></div><span>한도견본</span></div>
     <button class="shutter" id="camShutter" onclick="camShoot()" aria-label="촬영"><i></i></button>
     <button class="calbum" onclick="camAlbum()">🖼<span>앨범</span></button>
+  </div>
+</div>
+<div id="delDlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:130;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:14px;padding:22px 18px 16px;width:86%;max-width:360px;text-align:center">
+    <div style="font-size:18px;font-weight:bold;margin-bottom:10px">한도견본을 삭제할까요?</div>
+    <div id="delDlgTxt" style="font-size:15px;line-height:1.55;margin-bottom:16px"></div>
+    <div class="row"><button class="btn line" style="margin:0" onclick="closeDelDlg()">취소</button><button class="btn" style="margin:0;background:#c62828" onclick="doDeleteSample()">삭제</button></div>
   </div>
 </div>
 <div id="exitDlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:130;align-items:center;justify-content:center">
@@ -1395,6 +1403,7 @@ function onNavChange(st) {
 function handleBack() {
   if (NAV.exiting) { try { history.back(); } catch (e) { } return; }
   if ($('exitDlg').style.display === 'flex') { exitCancel(); return; }
+  if ($('delDlg').style.display === 'flex') { closeDelDlg(); return; }
   if ($('zoom').style.display === 'block') { $('zoom').style.display = 'none'; return; }
   if ($('modal').style.display === 'block') { closeModal(); return; }
   if ($('cam').style.display === 'block') { closeCam(); return; }
@@ -2596,6 +2605,30 @@ async function adminLogin() {
   } catch (e) { toast(errText(e)); }
   finally { busy(false); }
 }
+/* ---------- 한도견본 삭제 ---------- */
+function askDeleteSample() {
+  var s = S.smEdit; if (!s) return;
+  $('delDlgTxt').innerHTML = '<b>' + esc(s.product) + ' · ' + esc(s.type) + '</b> (' + esc(s.id) + ')<br>검사 목록에서 사라지고 되돌릴 수 없습니다.<br><span style="color:#666;font-size:13px">지난 검사 기록과 견본 사진 파일은 그대로 남습니다.<br>잠시 쓰지 않을 견본은 삭제 대신 [사용 중] 체크를 해제하세요.</span>';
+  $('delDlg').style.display = 'flex'; navPush();
+}
+function closeDelDlg() { $('delDlg').style.display = 'none'; }
+async function doDeleteSample() {
+  var s = S.smEdit; if (!s) return;
+  closeDelDlg();
+  busy(true, '한도견본 삭제 중…');
+  try {
+    await run('deleteSample', S.token, s.id);
+    delete S.imgCache[s.photoId]; if (S.sampleQuad) delete S.sampleQuad[s.id]; if (S.hist) delete S.hist[s.id];
+    S.admSamples = await run('adminSamples', S.token);
+    await refreshSamples();
+    renderTypeGrid();
+    renderAdmin();
+    S.history = ['pg-home'];
+    show('pg-admin', true);
+    toast('삭제했습니다: ' + s.product + ' ' + s.type, 2600);
+  } catch (e) { adminFail(e); }
+  finally { busy(false); }
+}
 function adminFail(e) {
   var t = errText(e); toast(t, 3500);
   if (/로그인/.test(t)) { S.token = null; S.history = []; show('pg-login', true); }
@@ -2632,6 +2665,7 @@ function openSampleForm(id) {
   $('smName').value = s && s.name !== (s.product + ' ' + s.type) ? s.name : '';
   $('smSupplier').value = s ? s.supplier : ''; $('smNote').value = s ? s.note : '';
   $('smActive').checked = s ? s.active : true;
+  $('smDelBtn').style.display = s ? 'block' : 'none';
   $('smCropBtn').style.display = s && s.photoId ? 'block' : 'none';
   if (s && s.photoId) fillImg('smPhoto', s.photoId); else $('smPhoto').innerHTML = '<span class="hint">사진 없음</span>';
   show('pg-sample');
