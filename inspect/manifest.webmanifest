@@ -1,6 +1,6 @@
 {
   "name": "포장자재 입고검사",
-  "short_name": "입고검사",
+  "short_name": "포장자재 입고검사",
   "description": "하이트진로 청주공장 포장자재 한도견본 비교 검사",
   "lang": "ko",
   "start_url": "./",
