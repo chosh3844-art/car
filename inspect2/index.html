@@ -1807,19 +1807,38 @@ function autoBtn() { var b = $('camAuto'); if (!b) return; b.textContent = CAM.a
 function setArm(p) { var b = $('camShutter'); if (b) b.style.setProperty('--p', String(Math.max(0, Math.min(1, p)))); }
 /* 네 모서리가 거의 움직이지 않으면 '가만히 있음' */
 function buzz() { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { } }
+/* 손떨림 거르기 : 테두리를 부드럽게 (작은 떨림은 따라가지 않고, 크게 움직이면 바로 따라감) */
+function smoothQ(quad) {
+  if (!quad) { CAM.smQ = null; return null; }
+  var q = CAM.smQ, diag = Math.hypot(quad[2].x - quad[0].x, quad[2].y - quad[0].y) || 1, far = 0;
+  if (q) for (var i = 0; i < 4; i++) far = Math.max(far, Math.hypot(quad[i].x - q[i].x, quad[i].y - q[i].y));
+  if (!q || far > diag * 0.12) CAM.smQ = quad.map(function (p) { return { x: p.x, y: p.y }; });
+  else CAM.smQ = q.map(function (p, i) { return { x: p.x * 0.6 + quad[i].x * 0.4, y: p.y * 0.6 + quad[i].y * 0.4 }; });
+  return CAM.smQ;
+}
 function trackStable(quad, need) {
-  // 처음 잡힌 자리에서 크게 움직이지 않고 일정 시간이 지나면 '가만히 있음' (화면 갱신이 빨라져도 같은 시간)
+  // 손떨림 보정 : 부드럽게 한 테두리가 일정 시간 같은 자리에 있으면 '가만히 있음'으로 보고,
+  //              그중 가장 덜 흔들리는 순간에 찍음 (계속 떨려도 0.4초 더 기다린 뒤에는 찍음)
   var hold = need === AUTO_SCAN_N ? 450 : (need || AUTO_N) * 140;
-  if (!quad) { CAM.stableN = 0; CAM.prevQ = null; CAM.anchorQ = null; setArm(0); return false; }
-  var diag = Math.hypot(quad[2].x - quad[0].x, quad[2].y - quad[0].y) || 1, mv = 0, now = Date.now();
-  if (CAM.anchorQ) for (var i = 0; i < 4; i++) mv = Math.max(mv, Math.hypot(quad[i].x - CAM.anchorQ[i].x, quad[i].y - CAM.anchorQ[i].y));
-  if (!CAM.anchorQ || mv / diag > 0.025) { CAM.anchorQ = quad; CAM.anchorT = now; }
-  CAM.prevQ = quad; CAM.stableN = now - CAM.anchorT >= hold ? 99 : 1;
+  if (!quad) { CAM.stableN = 0; CAM.prevQ = null; CAM.anchorQ = null; CAM.smQ = null; setArm(0); return false; }
+  var now = Date.now(), diag = Math.hypot(quad[2].x - quad[0].x, quad[2].y - quad[0].y) || 1;
+  var sq = CAM.smQ || smoothQ(quad), i, mv = 0, vel = 99;
+  if (CAM.prevQ && CAM.prevT && now > CAM.prevT) {
+    var d0 = 0; for (i = 0; i < 4; i++) d0 = Math.max(d0, Math.hypot(quad[i].x - CAM.prevQ[i].x, quad[i].y - CAM.prevQ[i].y));
+    vel = d0 / diag / ((now - CAM.prevT) / 1000);   // 1초에 테두리 대각선의 몇 배만큼 움직이는지
+  }
+  CAM.prevQ = quad; CAM.prevT = now;
+  if (CAM.anchorQ) for (i = 0; i < 4; i++) mv = Math.max(mv, Math.hypot(sq[i].x - CAM.anchorQ[i].x, sq[i].y - CAM.anchorQ[i].y));
+  if (!CAM.anchorQ || mv / diag > 0.045) { CAM.anchorQ = sq.map(function (p) { return { x: p.x, y: p.y }; }); CAM.anchorT = now; }
+  var held = now - CAM.anchorT;
+  CAM.stableN = held >= hold ? 99 : 1;
   if (!CAM.auto) { setArm(0); return false; }
-  setArm((now - CAM.anchorT) / hold);
-  return now - CAM.anchorT >= hold;
+  setArm(held / hold);
+  if (held < hold) return false;
+  return vel < 0.06 || held > hold + 400;
 }
 function drawQuad(g, R, quad, color) {
+  quad = smoothQ(quad) || quad;
   var sq = quad.map(function (p) { return { x: R.x + p.x * R.s, y: R.y + p.y * R.s }; });
   g.beginPath(); sq.forEach(function (p, i) { if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.closePath();
   g.fillStyle = color === '#2ee66b' ? 'rgba(46,230,107,.32)' : 'rgba(255,193,7,.22)'; g.fill();
@@ -2223,7 +2242,7 @@ async function camLoop(id) {
     CAM.loopMs = performance.now() - tS;
     if (!CAM.on || CAM.loopId !== id) break;
     g.clearRect(0, 0, ov.width, ov.height);
-    var verified = CAM.ver && nowT - CAM.verT < 1200;
+    var verified = CAM.ver && nowT - CAM.verT < 1500;
     var showQ = pq && !pq.touch ? pq.quad : (verified ? CAM.ver : null);
     // 잡힌 테두리가 견본 자리와 많이 다르면(상자 전체를 잡은 경우 등) 견본 자리를 그림
     if (verified && showQ !== CAM.ver) {
@@ -2232,14 +2251,15 @@ async function camLoop(id) {
       if (far) showQ = CAM.ver;
     }
     if (showQ) drawQuad(g, R, showQ, '#2ee66b');
+    // 손떨림 보정 : 가만히 있는지는 테두리로 계속 재고(확인이 잠깐 끊겨도 처음부터 다시 세지 않음), 찍는 것은 견본 확인이 된 때만
+    var go2 = trackStable(showQ);
+    if (!verified) setArm(0);
     if (verified) {
       // 자동 촬영 힌트는 견본과 맞춘 네 모서리 (방향까지 맞음)
       CAM.live = { quad: CAM.ver, score: 1, t: CAM.verT, vw: R.vw, vh: R.vh };
-      var go2 = trackStable(showQ);
       setCamStatus(CAM.auto ? '✔ 견본과 같은 자재 — 가만히 계시면 자동 촬영' : '✔ 견본과 같은 자재 — 촬영하세요', 'ok');
       if (go2) camShoot(true);
     } else if (pq) {
-      trackStable(null);
       CAM.live = { quad: pq.quad, t: nowT, paper: true };
       if (pq.touch) setCamStatus('자재가 화면 끝에 닿았습니다 — 조금 멀리서 비춰 주세요', '');
       else if (CAM.firstSeen && nowT - CAM.firstSeen < 1500) setCamStatus('테두리 찾음 — 견본과 같은 자재인지 확인 중…', '');
@@ -2256,6 +2276,22 @@ async function camLoop(id) {
     }
   }
 }
+/* 영상에서 몇 장을 연달아 잡아 가장 선명한(덜 흔들린) 장면 고르기 */
+async function grabSharp(v, n) {
+  var best = null, bestS = -1, t = document.createElement('canvas');
+  for (var k = 0; k < n; k++) {
+    if (k) await sleep(45);
+    var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    if (n === 1) return c;
+    var f = 320 / Math.max(c.width, c.height); t.width = Math.round(c.width * f); t.height = Math.round(c.height * f);
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+    var d = t.getContext('2d').getImageData(0, 0, t.width, t.height).data, W = t.width, sum = 0;
+    for (var y = 1; y < t.height - 1; y += 2) for (var x = 1; x < W - 1; x += 2) { var i = (y * W + x) * 4; sum += Math.abs(d[i + 1] - d[i + 5]) + Math.abs(d[i + 1] - d[i + 1 + W * 4]); }
+    if (sum > bestS) { bestS = sum; best = c; }
+  }
+  return best;
+}
 async function camShoot(auto) {
   if (!CAM.on || CAM.shooting) return;
   CAM.shooting = true; setArm(0);
@@ -2264,9 +2300,8 @@ async function camShoot(auto) {
   if (!v.videoWidth) { CAM.shooting = false; return; }
   $('camFlash').style.opacity = '1'; setTimeout(function () { $('camFlash').style.opacity = '0'; }, 120);
   // 영상 화면 그대로 한 장 (잘림 없이 전체)
-  var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-  c.getContext('2d').drawImage(v, 0, 0);
   var hint = CAM.live && Date.now() - CAM.live.t < 1500 ? CAM.live : null;
+  var c = await grabSharp(v, !(window.ImageCapture && CAM.track) ? 3 : 1);
   // 더 선명한 사진을 찍을 수 있는 휴대폰이면 그 사진 사용
   var img = c, useHint = true;
   try {
