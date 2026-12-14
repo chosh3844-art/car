@@ -272,8 +272,11 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <div class="hd" data-i="0">1</div><div class="hd" data-i="1">2</div><div class="hd" data-i="2">3</div><div class="hd" data-i="3">4</div>
     </div>
     <div class="actbar"><div class="actrow">
+      <button class="btn line" id="cornerRetake" style="flex:1" onclick="cornerRetake()">📷 다시 촬영</button>
       <button class="btn line" style="flex:1" onclick="cornerReset()">처음 위치로</button>
-      <button class="btn" style="flex:1.4" onclick="cornerApply()">이대로 적용</button>
+      <button class="btn sky" style="flex:1.2" onclick="cornerAuto()">🎯 모서리 자동 맞춤</button>
+    </div><div class="actrow" style="margin-top:6px">
+      <button class="btn" style="flex:1" onclick="cornerApply()">이대로 적용</button>
     </div></div>
   </section>
 
@@ -1752,7 +1755,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.14-18';
+var APP_VER = '12.14-19';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -2368,7 +2371,7 @@ async function camShoot(auto) {
   var mode = CAM.mode;
   closeCam();
   if (mode === 'scan') { await scanShot(img, hint); return; }
-  await usePhoto(img, useHint && hint && !hint.paper ? hint : null);
+  await usePhoto(img, hint && !hint.paper && (useHint || hint.vw) ? hint : null);
 }
 async function camFallbackPick(capture) {
   var f = await pickImage(capture);
@@ -2389,8 +2392,12 @@ async function usePhoto(img, hint) {
     S.cmp = null; S.cmpPending = null; S.final = ''; $('inReason').value = ''; S.pre = null;
     S.hint = null;
     if (hint) {
-      var k = S.photoCanvas.width / w;
-      S.hint = hint.quad.map(function (p) { return { x: p.x * k, y: p.y * k }; });
+      // 촬영 직전 화면에서 맞춘 네 모서리 → 사진 좌표 (최대 화질 사진은 화면과 비율이 같을 때만)
+      var vw0 = hint.vw || w, vh0 = hint.vh || h;
+      if (Math.abs(w / h - vw0 / vh0) < 0.02) {
+        var k = S.photoCanvas.width / vw0;
+        S.hint = hint.quad.map(function (p) { return { x: p.x * k, y: p.y * k }; });
+      }
     }
     S.history = ['pg-home'];
     busy(false);
@@ -2418,9 +2425,9 @@ function prepareAlign(sample) {
       var hq = S.hint ? S.hint.map(function (p) { return { x: p.x * pC.width / S.photoCanvas.width, y: p.y * pC.height / S.photoCanvas.height }; }) : null;
       var r = autoAlign(pixels(pC), pC.width, pC.height, pixels(sC), sC.width, sC.height, hq);
       if (r && r.score >= 0.8) quad = r.quad;
-      var guess = r ? r.quad : hq;
+      var guess = r ? r.quad : hq, gScore = r ? r.score : (hq ? 1 : 0);
     } catch (e) { quad = null; }
-    return { sC: sC, pC: pC, quad: quad, guess: guess || null };
+    return { sC: sC, pC: pC, quad: quad, guess: guess || null, gScore: gScore || 0 };
   })();
   S.pre = { key: key, promise: promise };
   return promise;
@@ -2432,7 +2439,7 @@ async function autoCompare() {
     if (!r.quad) {
       busy(false);
       toast('모서리를 정확히 찾지 못했습니다.\n찾은 위치에 동그라미를 놓아 두었으니 확인해 주세요.', 4500);
-      S.cmpPending = { sC: r.sC, pC: r.pC, guess: r.guess };
+      S.cmpPending = { sC: r.sC, pC: r.pC, guess: r.guess, gScore: r.gScore };
       startManualAlign(true);
       return;
     }
@@ -2707,6 +2714,13 @@ async function startManualAlign(fromAuto) {
         var ar = 0; for (var j = 0; j < 4; j++) { var a1 = g0[j], a2 = g0[(j + 1) % 4]; ar += a1.x * a2.y - a2.x * a1.y; }
         if (!(ar / 2 > pC.width * pC.height * 0.05)) g0 = null;
       }
+      try {   // 사진에서 자재 테두리를 찾으면 그 네 모서리에 바로 맞춰 둠 (방향은 앱이 찾은 위치 기준)
+        var pq0 = paperInCanvas(pC);
+        // 방향 : 앱이 찾은 위치가 어느 정도 믿을 만하면 그 방향, 아니면 사진 그대로(바로 선 방향)
+        // 방향 : 촬영 화면에서 견본과 맞춘 방향이 있으면 그 방향, 없으면 사진 그대로(바로 선 방향)
+        var ref0 = S.hint ? S.hint.map(function (p) { return { x: p.x * pC.width / S.photoCanvas.width, y: p.y * pC.height / S.photoCanvas.height }; }) : cornersOf(pC.width, pC.height);
+        if (pq0) g0 = orientLike(pq0, ref0);
+      } catch (e0) { }
       if (!g0) g0 = insetQuad(pC, 0.12);
       var full = cornersOf(sC.width, sC.height).map(function (p, i) { return { x: p.x + (i === 1 || i === 2 ? -1 : 1), y: p.y + (i >= 2 ? -1 : 1) }; });
       openCorner(pC, g0.map(function (p) { return { x: clampi(p.x, 0, pC.width), y: clampi(p.y, 0, pC.height) }; }), '모서리 확인',
@@ -2737,6 +2751,9 @@ function insetQuad(c, r) {
 }
 function openCorner(canvas, pts, title, hint, back, done) {
   S.corner = { img: canvas, pts: pts.map(function (p) { return { x: p.x, y: p.y }; }), init: pts.map(function (p) { return { x: p.x, y: p.y }; }), done: done, back: back, drag: -1 };
+  // 다시 촬영 : 견본 등록 화면이면 스캔 촬영, 검사면 그 제품 카메라
+  S.corner.retake = back === 'pg-sample' ? function () { show('pg-sample', true); openScanCam(); } : (S.sel ? function () { S.cmpPending = null; show('pg-prod', true); retake(); } : null);
+  $('cornerRetake').style.display = S.corner.retake ? '' : 'none';
   $('cornerTitle').textContent = title;
   $('cornerHint').innerHTML = hint;
   var cv = $('cornerCv'); cv.width = canvas.width; cv.height = canvas.height;
@@ -2790,6 +2807,36 @@ function cornerInit() {
   });
   window.addEventListener('resize', function () { if (document.querySelector('.page.on').id === 'pg-corner') { fitCorner(); drawCorner(); } });
 }
+/* 네 점을 지금 순서(방향)와 가장 가깝게 돌려 맞춤 */
+function orientLike(q, ref) {
+  var best = q, bd = 1e18;
+  for (var sh = 0; sh < 4; sh++) {
+    var r = [0, 1, 2, 3].map(function (i) { return q[(i + sh) % 4]; }), d = 0;
+    for (var i = 0; i < 4; i++) d += Math.hypot(r[i].x - ref[i].x, r[i].y - ref[i].y);
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
+/* 🎯 모서리 자동 맞춤 : 사진에서 자재 테두리를 찾아 네 변에 딱 맞게 */
+async function cornerAuto() {
+  var c = S.corner; if (!c) return;
+  busy(true, '모서리 자동으로 맞추는 중…'); await sleep(30);
+  try {
+    var q = paperInCanvas(c.img);
+    if (!q) {
+      // 바탕이 안 보이는 사진 : 지금 위치 근처에서 실제 경계선 찾기
+      var b = toCanvas(c.img, 1200), kb = b.width / c.img.width, BD = pixels(b);
+      var q0 = c.pts.map(function (p) { return { x: p.x * kb, y: p.y * kb }; }), q1 = refinePaperQuad(BD, b.width, b.height, q0, 2);
+      if (quadEdgeScore(BD, b.width, b.height, q1) >= quadEdgeScore(BD, b.width, b.height, q0) * 1.05) q = q1.map(function (p) { return { x: p.x / kb, y: p.y / kb }; });
+    }
+    busy(false);
+    if (!q) { toast('자재 테두리를 자동으로 찾지 못했습니다.\n동그라미를 끌어서 맞춰 주세요.', 3500); return; }
+    c.pts = orientLike(q, c.pts).map(function (p) { return { x: clampi(p.x, 0, c.img.width), y: clampi(p.y, 0, c.img.height) }; });
+    drawCorner();
+    toast('✔ 자재 테두리에 맞췄습니다. 맞으면 [이대로 적용]', 2500);
+  } catch (e) { busy(false); toast(errText(e), 3500); }
+}
+function cornerRetake() { var c = S.corner; if (!c || !c.retake) return; var f = c.retake; S.corner = null; f(); }
 function cornerReset() { if (!S.corner) return; S.corner.pts = S.corner.init.map(function (p) { return { x: p.x, y: p.y }; }); drawCorner(); }
 function cornerApply() {
   var c = S.corner; if (!c) return;
