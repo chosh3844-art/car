@@ -322,7 +322,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <input id="newPw2" type="password" placeholder="새 비밀번호 한 번 더" style="margin-top:8px">
       <button class="btn line" onclick="changePw()">비밀번호 바꾸기</button>
     </div>
-    <button class="btn line" onclick="S.token=null;goHome()">관리자 나가기</button>
+    <button class="btn line" onclick="adminLogout()">관리자 로그아웃 (이 휴대폰)</button>
   </section>
 
   <!-- ===== 한도견본 등록·수정 ===== -->
@@ -1319,6 +1319,7 @@ function textDiff(sampleText, photoText) {
 
 if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { quadEdgeScore: quadEdgeScore, detectPaper: detectPaper, refinePaperQuad: refinePaperQuad, solveHomography: solveHomography, warpQuadData: warpQuadData, computeDiffData: computeDiffData, refineQuad: refineQuad, autoAlign: autoAlign, coarseQuad: coarseQuad, textDiff: textDiff };
 
+var CORE_SRC = "/* ======================= \uc774\ubbf8\uc9c0 \ube44\uad50 \uacc4\uc0b0 (\uc21c\uc218 \uacc4\uc0b0 \ubd80\ubd84) ======================= */\nfunction clampi(v, a, b) { return v < a ? a : (v > b ? b : v); }\n\n/* 4\uc810 \ub300\uc751\uc73c\ub85c \ud22c\uc601\ubcc0\ud658 \ud589\ub82c \uad6c\ud558\uae30 : (u,v) \u2192 (x,y) */\nfunction solveHomography(from, to) {\n  var M = [], i, j, k;\n  for (i = 0; i < 4; i++) {\n    var u = from[i].x, v = from[i].y, x = to[i].x, y = to[i].y;\n    M.push([u, v, 1, 0, 0, 0, -u * x, -v * x, x]);\n    M.push([0, 0, 0, u, v, 1, -u * y, -v * y, y]);\n  }\n  for (i = 0; i < 8; i++) {\n    var p = i;\n    for (j = i + 1; j < 8; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j;\n    var t = M[i]; M[i] = M[p]; M[p] = t;\n    if (Math.abs(M[i][i]) < 1e-12) return null;\n    for (j = 0; j < 8; j++) {\n      if (j === i) continue;\n      var f = M[j][i] / M[i][i];\n      for (k = i; k < 9; k++) M[j][k] -= f * M[i][k];\n    }\n  }\n  var h = [];\n  for (i = 0; i < 8; i++) h.push(M[i][8] / M[i][i]);\n  h.push(1);\n  return h;\n}\n\n/* \uc6d0\ubcf8(src RGBA)\uc758 \uc0ac\uac01\ud615 quad(\u2460\uc67c\uc704 \u2461\uc624\ub978\uc704 \u2462\uc624\ub978\uc544\ub798 \u2463\uc67c\uc544\ub798)\ub97c outW\u00d7outH \uc9c1\uc0ac\uac01\ud615\uc73c\ub85c \ud3b4\uae30 */\nfunction warpQuadData(src, sw, sh, quad, outW, outH) {\n  var out = new Uint8ClampedArray(outW * outH * 4);\n  var h = solveHomography([{ x: 0, y: 0 }, { x: outW, y: 0 }, { x: outW, y: outH }, { x: 0, y: outH }], quad);\n  if (!h) return out;\n  for (var y = 0; y < outH; y++) {\n    var v = y + 0.5;\n    for (var x = 0; x < outW; x++) {\n      var u = x + 0.5;\n      var w = h[6] * u + h[7] * v + 1;\n      var sx = (h[0] * u + h[1] * v + h[2]) / w - 0.5;\n      var sy = (h[3] * u + h[4] * v + h[5]) / w - 0.5;\n      var o = (y * outW + x) * 4;\n      if (sx < 0 || sy < 0 || sx > sw - 1 || sy > sh - 1) { out[o + 3] = 0; continue; }\n      var x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(x0 + 1, sw - 1), y1 = Math.min(y0 + 1, sh - 1);\n      var fx = sx - x0, fy = sy - y0;\n      var i00 = (y0 * sw + x0) * 4, i10 = (y0 * sw + x1) * 4, i01 = (y1 * sw + x0) * 4, i11 = (y1 * sw + x1) * 4;\n      for (var c = 0; c < 3; c++) {\n        out[o + c] = (src[i00 + c] * (1 - fx) + src[i10 + c] * fx) * (1 - fy) + (src[i01 + c] * (1 - fx) + src[i11 + c] * fx) * fy;\n      }\n      out[o + 3] = 255;\n    }\n  }\n  return out;\n}\n\n/* \uc0c1\uc790 \ud750\ub9bc (\uc81c\uc790\ub9ac) */\nfunction boxBlur(src, W, H, r) {\n  if (r < 1) return src;\n  var tmp = new Float32Array(W * H), k = 2 * r + 1, x, y, s;\n  for (y = 0; y < H; y++) {\n    var row = y * W;\n    s = 0;\n    for (x = -r; x <= r; x++) s += src[row + clampi(x, 0, W - 1)];\n    for (x = 0; x < W; x++) {\n      tmp[row + x] = s / k;\n      s += src[row + clampi(x + r + 1, 0, W - 1)] - src[row + clampi(x - r, 0, W - 1)];\n    }\n  }\n  for (x = 0; x < W; x++) {\n    s = 0;\n    for (y = -r; y <= r; y++) s += tmp[clampi(y, 0, H - 1) * W + x];\n    for (y = 0; y < H; y++) {\n      src[y * W + x] = s / k;\n      s += tmp[clampi(y + r + 1, 0, H - 1) * W + x] - tmp[clampi(y - r, 0, H - 1) * W + x];\n    }\n  }\n  return src;\n}\n\n/* 3\u00d73 \ucd5c\ub313\uac12/\ucd5c\uc19f\uac12 */\nfunction minMax3(src, W, H) {\n  var mx = new Float32Array(W * H), mn = new Float32Array(W * H);\n  var tx = new Float32Array(W * H), tn = new Float32Array(W * H), x, y, i;\n  for (y = 0; y < H; y++) {\n    for (x = 0; x < W; x++) {\n      i = y * W + x;\n      var a = src[i], b = src[y * W + Math.max(0, x - 1)], c = src[y * W + Math.min(W - 1, x + 1)];\n      tx[i] = Math.max(a, b, c); tn[i] = Math.min(a, b, c);\n    }\n  }\n  for (y = 0; y < H; y++) {\n    var up = Math.max(0, y - 1) * W, dn = Math.min(H - 1, y + 1) * W;\n    for (x = 0; x < W; x++) {\n      i = y * W + x;\n      mx[i] = Math.max(tx[i], tx[up + x], tx[dn + x]);\n      mn[i] = Math.min(tn[i], tn[up + x], tn[dn + x]);\n    }\n  }\n  return { mx: mx, mn: mn };\n}\n\nfunction toLab(r, g, b) {\n  var f = function (c) { c /= 255; return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92; };\n  r = f(r); g = f(g); b = f(b);\n  var X = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, Y = r * 0.2126 + g * 0.7152 + b * 0.0722, Z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;\n  var t = function (v) { return v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116; };\n  X = t(X); Y = t(Y); Z = t(Z);\n  return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];\n}\n\n/*\n * \ud55c\ub3c4\uacac\ubcf8(A)\uacfc \uc704\uce58\ub97c \ub9de\ucd98 \uc785\uace0\ud488(B)\uc758 \ub2e4\ub978 \uacf3 \ucc3e\uae30\n * A, B : RGBA \ubc30\uc5f4 (\uac19\uc740 \ud06c\uae30), B\uc758 \ud22c\uba85 \ubd80\ubd84\uc740 \ube44\uad50 \uc81c\uc678\n * sens : '\ub0ae\uac8c' | '\ubcf4\ud1b5' | '\ub192\uac8c'\n */\nfunction sensPct(sens) {\n  var m = { '\ub0ae\uac8c': 10, '\uc911\uac04': 50, '\ubcf4\ud1b5': 50, '\ub192\uac8c': 70, '\uc544\uc8fc \ub192\uac8c': 90 };\n  if (m[sens] != null) return m[sens];\n  var n = parseInt(String(sens || '').replace(/[^0-9]/g, ''), 10);\n  return isNaN(n) ? 70 : Math.max(10, Math.min(90, n));\n}\nfunction computeDiffData(A, B, W, H, sens, opt) {\n  opt = opt || {};\n  // \uacac\ubcf8\u00b7\uc785\uace0\ud488 \uc120\uba85\ub3c4 \ucc28\uc774 \ub9de\ucd94\uae30 : \uacac\ubcf8\uc744 \ud55c \ubc88 \ub354 \ud750\ub9ac\uac8c \ud55c \uac83 / \uadf8\ub300\ub85c \ub454 \uac83 \ub450 \uac00\uc9c0\ub85c \ube44\uad50\ud574 \ub35c \uc5b4\uae0b\ub09c \ucabd \uc0ac\uc6a9\n  // (\uc9c4\uc9dc \ub2e4\ub978 \uacf3\uc740 \ub450 \uac00\uc9c0 \ubaa8\ub450\uc5d0 \ub098\uc624\uace0, \uc120\uba85\ub3c4 \ucc28\uc774\ub85c \uc0dd\uae34 \uac00\uc9dc \ud45c\uc2dc\ub294 \ud55c\ucabd\uc5d0\ub9cc \ub098\uc634)\n  if (opt.sblur == null && opt.sharp == null) {\n    var o1 = {}, o2 = {}, k;\n    for (k in opt) { o1[k] = opt[k]; o2[k] = opt[k]; }\n    o1.sblur = 1; o1.sharp = 0; o2.sblur = 0; o2.sharp = 0;\n    var r1 = computeDiffData1_(A, B, W, H, sens, o1);\n    if (r1.ok && !r1.count) return r1;   // \ub2e4\ub978 \uacf3\uc774 \uc5c6\uc73c\uba74 \ud55c \ubc88\ub9cc \uacc4\uc0b0\n    var r2 = computeDiffData1_(A, B, W, H, sens, o2);\n    if (!r1.ok) return r2.ok ? r2 : r1;\n    if (!r2.ok) return r1;\n    return (r2.count < r1.count || (r2.count === r1.count && r2.rate < r1.rate)) ? r2 : r1;\n  }\n  return computeDiffData1_(A, B, W, H, sens, opt);\n}\nfunction computeDiffData1_(A, B, W, H, sens, opt) {\n  opt = opt || {};\n  var N = W * H, i, c, x, y;\n  // \ucc3e\ub294 \ubbfc\uac10\ub3c4 : \uc911\uac04 \u00b7 \ub192\uac8c \u00b7 \uc544\uc8fc \ub192\uac8c (\ub192\uc744\uc218\ub85d \uc791\uc740 \ucc28\uc774\ub3c4 \ucc3e\uc74c)\n  // \ubbfc\uac10\ub3c4 % (10~90) : \ub192\uc744\uc218\ub85d \uc791\uc740 \ucc28\uc774\ub3c4 \ucc3e\uc74c. \uc608\uc804 \uc774\ub984(\ub0ae\uac8c\u00b7\uc911\uac04\u00b7\ub192\uac8c\u00b7\uc544\uc8fc \ub192\uac8c)\ub3c4 \ubc1b\uc74c\n  var pct = sensPct(sens);\n  var T = Math.round(62 - (pct - 10) * 0.55), FR = 0.15 - (pct - 10) * 0.001;   // 10%: 62\u00b70.15 \u2026 90%: 18\u00b70.07\n  var fine = pct >= 85;\n\n  // \ube44\uad50\ud560 \uc218 \uc788\ub294 \uc601\uc5ed (\uac00\uc7a5\uc790\ub9ac 6px \uc81c\uc678)\n  var vf = new Float32Array(N);\n  for (i = 0; i < N; i++) vf[i] = B[i * 4 + 3] > 200 ? 1 : 0;\n  boxBlur(vf, W, H, 6);\n  var valid = new Uint8Array(N), nValid = 0;\n  var mg = Math.max(8, Math.round(Math.min(W, H) * 0.03));   // \uac00\uc7a5\uc790\ub9ac 3%\ub294 \ube44\uad50 \uc81c\uc678 (\ubaa8\uc11c\ub9ac \ub9de\ucda4 \uc624\ucc28 \ub300\ube44)\n  for (y = 0; y < H; y++) for (x = 0; x < W; x++) {\n    i = y * W + x;\n    if (vf[i] > 0.999 && x >= mg && y >= mg && x < W - mg && y < H - mg) { valid[i] = 1; nValid++; }\n  }\n  vf = null;\n  if (nValid < N * 0.25) return { ok: false, msg: '\uc785\uace0\ud488 \uc0ac\uc9c4\uc774 \ud55c\ub3c4\uacac\ubcf8 \uc601\uc5ed\uc744 \ucda9\ubd84\ud788 \ub36e\uc9c0 \ubabb\ud569\ub2c8\ub2e4.', validRate: nValid / N };\n  // \ube5b \ubc18\uc0ac : \uc785\uace0\ud488 \uc0ac\uc9c4\uc774 \ud558\uc597\uac8c \ub0a0\uc544\uac14\ub294\ub370 \uacac\ubcf8\uc740 \ud770\uc0c9\uc774 \uc544\ub2cc \uacf3 \u2192 \ube44\uad50\uc5d0\uc11c \ube7c\uace0 \ube44\uc728\ub9cc \uc54c\ub824 \uc90c\n  var gmask = new Float32Array(N), nG = 0, bl = 0;\n  for (i = 0; i < N; i++) {\n    if (!valid[i]) continue;\n    var j4 = i * 4, lb0 = 0.299 * B[j4] + 0.587 * B[j4 + 1] + 0.114 * B[j4 + 2];\n    bl += lb0;\n    if (B[j4] >= 248 && B[j4 + 1] >= 248 && B[j4 + 2] >= 248 && 0.299 * A[j4] + 0.587 * A[j4 + 1] + 0.114 * A[j4 + 2] < 225) gmask[i] = 1;\n  }\n  var bright = bl / nValid;\n  boxBlur(gmask, W, H, 3);\n  if (opt.glare !== 0) for (i = 0; i < N; i++) if (valid[i] && gmask[i] > 0.05) { valid[i] = 0; nG++; }\n  var glareRate = nG / nValid;\n  nValid -= nG;\n  gmask = null;\n\n  var a = [], b = [];\n  for (c = 0; c < 3; c++) {\n    var ac = new Float32Array(N), bc = new Float32Array(N);\n    for (i = 0; i < N; i++) { ac[i] = A[i * 4 + c]; bc[i] = valid[i] ? B[i * 4 + c] : A[i * 4 + c]; }\n    a.push(ac); b.push(bc);\n  }\n\n  // \uc804\uccb4 \uc0c9\uac10 \ucc28\uc774 (\ubcf4\uc815 \uc804, \ucc38\uace0\uc6a9)\n  var ma = [0, 0, 0], mb = [0, 0, 0];\n  for (c = 0; c < 3; c++) { for (i = 0; i < N; i++) if (valid[i]) { ma[c] += a[c][i]; mb[c] += b[c][i]; } ma[c] /= nValid; mb[c] /= nValid; }\n  var La = toLab(ma[0], ma[1], ma[2]), Lb = toLab(mb[0], mb[1], mb[2]);\n  var dE = Math.sqrt(Math.pow(La[0] - Lb[0], 2) + Math.pow(La[1] - Lb[1], 2) + Math.pow(La[2] - Lb[2], 2));\n  var dL = Lb[0] - La[0];\n\n  // \ubc1d\uae30\u00b7\uc0c9 \ubcf4\uc815 (\uc870\uba85 \ucc28\uc774 \uc904\uc774\uae30)\n  for (c = 0; c < 3; c++) {\n    var sa = 0, sb = 0;\n    for (i = 0; i < N; i++) if (valid[i]) { sa += Math.pow(a[c][i] - ma[c], 2); sb += Math.pow(b[c][i] - mb[c], 2); }\n    sa = Math.sqrt(sa / nValid) || 1; sb = Math.sqrt(sb / nValid) || 1;\n    var g = clampi(sa / sb, 0.5, 2);\n    for (i = 0; i < N; i++) b[c][i] = valid[i] ? (b[c][i] - mb[c]) * g + ma[c] : a[c][i];\n  }\n  // \uadf8\ub9bc\uc790 \ub4f1 \ub113\uc740 \ubc1d\uae30 \ucc28\uc774 \ubcf4\uc815\n  var R = Math.max(8, Math.round(Math.max(W, H) / 10));\n  var la = new Float32Array(N), lb = new Float32Array(N);\n  for (i = 0; i < N; i++) { la[i] = 0.299 * a[0][i] + 0.587 * a[1][i] + 0.114 * a[2][i] + 1; lb[i] = 0.299 * b[0][i] + 0.587 * b[1][i] + 0.114 * b[2][i] + 1; }\n  boxBlur(la, W, H, R); boxBlur(lb, W, H, R);\n  for (i = 0; i < N; i++) {\n    if (!valid[i]) continue;\n    var kk = clampi(la[i] / lb[i], 0.7, 1.4);\n    b[0][i] *= kk; b[1][i] *= kk; b[2][i] *= kk;\n  }\n  la = lb = null;\n\n  // \uc120\uba85\ub3c4 \ub9de\ucd94\uae30 : \ud55c\ucabd\uc774 \ub354 \uc120\uba85\ud558\uba74 \uc120\uba85\ud55c \ucabd\uc744 \uac19\uc740 \uc815\ub3c4\ub85c \ud750\ub9ac\uac8c\n  var xa = 0, xb = 0;\n  if (opt.sharp !== 0) {\n    var gE = function (arr3) {\n      var s2 = 0, n2 = 0, yy, xx, k;\n      for (yy = 2; yy < H - 2; yy += 2) for (xx = 2; xx < W - 2; xx += 2) {\n        k = yy * W + xx; if (!valid[k]) continue;\n        var l0 = arr3[1][k];\n        s2 += Math.abs(arr3[1][k + 1] - l0) + Math.abs(arr3[1][k + W] - l0); n2++;\n      }\n      return n2 ? s2 / n2 : 0;\n    };\n    var sA = gE(a), sB = gE(b), it;\n    for (it = 0; it < 3 && sA > sB * (it ? 1.25 : (opt.sk || 1.08)); it++) { for (c = 0; c < 3; c++) boxBlur(a[c], W, H, 1); xa++; sA = gE(a); }\n    for (it = 0; it < 3 && sB > sA * (opt.sk || 1.25); it++) { for (c = 0; c < 3; c++) boxBlur(b[c], W, H, 1); xb++; sB = gE(b); }\n  }\n  // \uc791\uc740 \ud750\ub9bc + \uc8fc\ubcc0 1\uce78 \ud5c8\uc6a9 \ube44\uad50 (\uc704\uce58\uac00 1~2px \uc5b4\uae0b\ub09c \uac83\uc740 \ubb34\uc2dc)\n  var d = new Float32Array(N);\n  for (c = 0; c < 3; c++) {\n    // \ud734\ub300\ud3f0 \uc0ac\uc9c4\uc740 \uacac\ubcf8\ubcf4\ub2e4 \uc870\uae08 \ud750\ub9ac\ubbc0\ub85c \uacac\ubcf8\uc744 \ud55c \ubc88 \ub354 \ud750\ub9ac\uac8c \ub9de\ucda4\n    boxBlur(a[c], W, H, 1); if (opt.sharp === 0 && opt.sblur !== 0) boxBlur(a[c], W, H, 1); boxBlur(b[c], W, H, 1);\n    var eA = minMax3(a[c], W, H), eB = minMax3(b[c], W, H);\n    // \uc704\uce58\uac00 2px \uc815\ub3c4 \uc5b4\uae0b\ub098\ub3c4 \uad1c\ucc2e\ub3c4\ub85d \ud5c8\uc6a9 \ubc94\uc704\ub97c \ud55c \ubc88 \ub354 \ub113\ud798 (\ubc14\ucf54\ub4dc \uac19\uc740 \uac00\ub294 \uc904\ubb34\ub2ac \uc624\ud45c\uc2dc \ubc29\uc9c0)\n    if ((opt.env || (fine ? 1 : 2)) >= 2) {   // \uc544\uc8fc \ub192\uac8c : 1px\ub9cc \ud5c8\uc6a9 (\uae00\uc790 \ud558\ub098\u00b7\uc791\uc740 \uc810\uae4c\uc9c0)\n      eA = { mx: minMax3(eA.mx, W, H).mx, mn: minMax3(eA.mn, W, H).mn };\n      eB = { mx: minMax3(eB.mx, W, H).mx, mn: minMax3(eB.mn, W, H).mn };\n    }\n    for (i = 0; i < N; i++) {\n      if (!valid[i]) continue;\n      var av = a[c][i], bv = b[c][i];\n      var d1 = Math.max(0, av - eB.mx[i], eB.mn[i] - av);\n      var d2 = Math.max(0, bv - eA.mx[i], eA.mn[i] - bv);\n      var dd = Math.max(d1, d2);\n      if (dd > d[i]) d[i] = dd;\n    }\n  }\n\n  // 10px \uce78 \ub2e8\uc704\ub85c \ubb36\uae30\n  var bs = Math.max(6, Math.round(Math.max(W, H) / 110));\n  var gw = Math.ceil(W / bs), gh = Math.ceil(H / bs), G = gw * gh;\n  var frac = new Float32Array(G), strong = new Uint16Array(G), vblk = new Uint8Array(G), nVB = 0;\n  var T2 = T * 2.2;   // \uc544\uc8fc \ub69c\ub837\ud55c \ucc28\uc774 (\uc791\uc740 \uc810\u00b7\uae00\uc790 \ud558\ub098\ub3c4 \ub193\uce58\uc9c0 \uc54a\uae30 \uc704\ud574)\n  for (var gy = 0; gy < gh; gy++) {\n    for (var gx = 0; gx < gw; gx++) {\n      var nv = 0, nd = 0, ns = 0, tot = 0;\n      for (y = gy * bs; y < Math.min(H, (gy + 1) * bs); y++) {\n        for (x = gx * bs; x < Math.min(W, (gx + 1) * bs); x++) {\n          i = y * W + x; tot++;\n          if (valid[i]) { nv++; if (d[i] > T) { nd++; if (d[i] > T2) ns++; } }\n        }\n      }\n      var gi = gy * gw + gx;\n      if (nv >= tot * 0.8 && gx > 0 && gy > 0 && gx < gw - 1 && gy < gh - 1) { vblk[gi] = 1; nVB++; frac[gi] = nd / nv; strong[gi] = ns; }\n    }\n  }\n  var flag = new Uint8Array(G);\n  var minStrong = Math.max(4, Math.round(bs * bs * (fine ? 0.05 : 0.08)));\n  for (i = 0; i < G; i++) if (vblk[i] && (frac[i] >= FR || strong[i] >= minStrong)) flag[i] = 1;\n\n  // \ubd99\uc5b4 \uc788\ub294 \uce78\ub07c\ub9ac \ubb36\uc5b4\uc11c \ub124\ubaa8 \ub9cc\ub4e4\uae30\n  var lab = new Int32Array(G), boxes = [], kept = 0, q = [];\n  for (i = 0; i < G; i++) {\n    if (!flag[i] || lab[i]) continue;\n    var id = boxes.length + 1, size = 0, mxf = 0, mxs = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;\n    lab[i] = id; q.length = 0; q.push(i);\n    while (q.length) {\n      var cur = q.pop(); size++;\n      var cx = cur % gw, cy = (cur - cx) / gw;\n      if (frac[cur] > mxf) mxf = frac[cur];\n      if (strong[cur] > mxs) mxs = strong[cur];\n      if (cx < x0) x0 = cx; if (cy < y0) y0 = cy; if (cx > x1) x1 = cx; if (cy > y1) y1 = cy;\n      for (var oy = -1; oy <= 1; oy++) for (var ox = -1; ox <= 1; ox++) {\n        var nx = cx + ox, ny = cy + oy;\n        if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;\n        var ni = ny * gw + nx;\n        if (flag[ni] && !lab[ni]) { lab[ni] = id; q.push(ni); }\n      }\n    }\n    var keep = size >= 2 || mxf >= 0.3 || mxs >= minStrong;\n    boxes.push({ id: id, keep: keep, size: size, x: x0 * bs, y: y0 * bs, w: (x1 - x0 + 1) * bs, h: (y1 - y0 + 1) * bs });\n    if (keep) kept += size;\n  }\n  var keepMask = new Uint8Array(G);\n  for (i = 0; i < G; i++) if (lab[i] && boxes[lab[i] - 1].keep) keepMask[i] = 1;\n  var list = boxes.filter(function (bx) { return bx.keep; });\n\n  // \uac00\uae4c\uc6b4 \ub124\ubaa8 \ud569\uce58\uae30\n  var pad = bs * 2, merged = true;\n  while (merged) {\n    merged = false;\n    for (var p1 = 0; p1 < list.length && !merged; p1++) {\n      for (var p2 = p1 + 1; p2 < list.length; p2++) {\n        var A1 = list[p1], B1 = list[p2];\n        if (A1.x - pad < B1.x + B1.w && B1.x - pad < A1.x + A1.w && A1.y - pad < B1.y + B1.h && B1.y - pad < A1.y + A1.h) {\n          var nx0 = Math.min(A1.x, B1.x), ny0 = Math.min(A1.y, B1.y);\n          var nx1 = Math.max(A1.x + A1.w, B1.x + B1.w), ny1 = Math.max(A1.y + A1.h, B1.y + B1.h);\n          list[p1] = { x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0, size: A1.size + B1.size };\n          list.splice(p2, 1); merged = true; break;\n        }\n      }\n    }\n  }\n  list.forEach(function (bx) { bx.w = Math.min(bx.w, W - bx.x); bx.h = Math.min(bx.h, H - bx.y); });\n  list.sort(function (p, q2) { return q2.size - p.size; });\n\n  var colorTxt = dE < 5 ? '\uac70\uc758 \uac19\uc74c' : (dE < 12 ? '\uc57d\uac04 \ucc28\uc774' : '\ucc28\uc774 \ud07c');\n  colorTxt += ' (\u0394E ' + dE.toFixed(1) + (Math.abs(dL) >= 3 ? ', \uc785\uace0\ud488\uc774 ' + (dL > 0 ? '\ubc1d\uc74c' : '\uc5b4\ub450\uc6c0') : '') + ')';\n  return {\n    ok: true, boxes: list, count: list.length,\n    rate: nVB ? Math.round(kept / nVB * 10000) / 100 : 0,\n    validRate: nValid / N, colorDiff: colorTxt, dE: dE, glareRate: glareRate, bright: bright,\n    sharpFix: xa - xb, grid: { bs: bs, gw: gw, gh: gh, mask: keepMask }\n  };\n}\n\n\n/* ---------- \uc790\uc7ac \ud14c\ub450\ub9ac \uc790\ub3d9 \ucc3e\uae30 (vFlat \ubc29\uc2dd) : \ubc14\ud0d5\uacfc \uc0c9\uc774 \ub2e4\ub978 \uac00\uc7a5 \ud070 \ub124\ubaa8 ---------- */\nfunction dilateM_(m, W, H, r) {\n  if (r < 1) return m;\n  var t = new Uint8Array(W * H), o = new Uint8Array(W * H), x, y, k, v;\n  for (y = 0; y < H; y++) { var row = y * W; for (x = 0; x < W; x++) { v = 0; for (k = Math.max(0, x - r); k <= Math.min(W - 1, x + r); k++) if (m[row + k]) { v = 1; break; } t[row + x] = v; } }\n  for (x = 0; x < W; x++) for (y = 0; y < H; y++) { v = 0; for (k = Math.max(0, y - r); k <= Math.min(H - 1, y + r); k++) if (t[k * W + x]) { v = 1; break; } o[y * W + x] = v; }\n  return o;\n}\nfunction invM_(m) { var o = new Uint8Array(m.length); for (var i = 0; i < m.length; i++) o[i] = m[i] ? 0 : 1; return o; }\nfunction otsu_(vals, n, maxV) {\n  var hist = new Float64Array(256), i, sum = 0;\n  for (i = 0; i < n; i++) hist[Math.min(255, Math.round(vals[i] * 255 / maxV))]++;\n  for (i = 0; i < 256; i++) sum += i * hist[i];\n  var sB = 0, wB = 0, best = 0, th = 0;\n  for (i = 0; i < 256; i++) {\n    wB += hist[i]; if (!wB) continue; var wF = n - wB; if (!wF) break;\n    sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, bt = wB * wF * (mB - mF) * (mB - mF);\n    if (bt > best) { best = bt; th = i; }\n  }\n  return th * maxV / 255;\n}\nfunction hull_(pts) {\n  pts.sort(function (p, q) { return p.x - q.x || p.y - q.y; });\n  var cr = function (o, a, b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); };\n  var lo = [], up = [], i;\n  for (i = 0; i < pts.length; i++) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], pts[i]) <= 0) lo.pop(); lo.push(pts[i]); }\n  for (i = pts.length - 1; i >= 0; i--) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], pts[i]) <= 0) up.pop(); up.push(pts[i]); }\n  up.pop(); lo.pop(); return lo.concat(up);\n}\nfunction polyArea_(q) { var s = 0; for (var i = 0; i < q.length; i++) { var a = q[i], b = q[(i + 1) % q.length]; s += a.x * b.y - b.x * a.y; } return Math.abs(s) / 2; }\nfunction maxQuad_(h) {\n  var n = h.length; if (n < 4) return null;\n  var tri = function (a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); };\n  var best = -1, bq = null;\n  for (var i = 0; i < n; i++) for (var j = i + 2; j < n; j++) {\n    var s1 = -1, k1 = -1, s2 = -1, k2 = -1, k;\n    for (k = i + 1; k < j; k++) { var t = Math.abs(tri(h[i], h[j], h[k])); if (t > s1) { s1 = t; k1 = k; } }\n    for (k = j + 1; k < n + i; k++) { var kk = k % n, t2 = Math.abs(tri(h[i], h[j], h[kk])); if (t2 > s2) { s2 = t2; k2 = kk; } }\n    if (k1 < 0 || k2 < 0) continue;\n    if (s1 + s2 > best) { best = s1 + s2; bq = [h[i], h[k1], h[j], h[k2]]; }\n  }\n  return bq;\n}\nfunction orderQuad_(q) {\n  var cx = 0, cy = 0; q.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });\n  q = q.slice().sort(function (p, r) { return Math.atan2(p.y - cy, p.x - cx) - Math.atan2(r.y - cy, r.x - cx); });\n  var s = 0; for (var i = 1; i < 4; i++) if (q[i].x + q[i].y < q[s].x + q[s].y) s = i;\n  return [q[s], q[(s + 1) % 4], q[(s + 2) % 4], q[(s + 3) % 4]];\n}\n/* D : RGBA, W\u00d7H (\uac00\ub85c\uc138\ub85c 300~450px \uad8c\uc7a5). \ucc3e\uc73c\uba74 { quad:[\uc67c\uc704,\uc624\uc704,\uc624\uc544\ub798,\uc67c\uc544\ub798], score } */\nfunction detectPaper(D, W, H) {\n  var N = W * H, i, x, y, c;\n  var ch = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];\n  for (i = 0; i < N; i++) for (c = 0; c < 3; c++) ch[c][i] = D[i * 4 + c];\n  for (c = 0; c < 3; c++) boxBlur(ch[c], W, H, 2);\n  // \ubc14\ud0d5\uc0c9 : \uac00\uc7a5\uc790\ub9ac \ub760\uc758 \uac00\uc6b4\ub370 \uac12\n  var ring = Math.max(2, Math.round(Math.min(W, H) * 0.03)), bgv = [[], [], []];\n  for (y = 0; y < H; y += 2) for (x = 0; x < W; x += 2) {\n    if (x >= ring && y >= ring && x < W - ring && y < H - ring) continue;\n    i = y * W + x; for (c = 0; c < 3; c++) bgv[c].push(ch[c][i]);\n  }\n  var bg = bgv.map(function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1]; });\n  var dist = new Float32Array(N), mx = 1;\n  for (i = 0; i < N; i++) { var dr = ch[0][i] - bg[0], dg = ch[1][i] - bg[1], db = ch[2][i] - bg[2]; dist[i] = Math.sqrt(dr * dr + dg * dg + db * db); if (dist[i] > mx) mx = dist[i]; }\n  var ot = otsu_(dist, N, mx), ks = [0.8, 0.5, 0.32, 0.2], best = null;\n  for (var ki = 0; ki < ks.length; ki++) {\n    var th = Math.max(14, ot * ks[ki]);\n    var res = paperAt_(dist, W, H, th);\n    if (!res) continue;\n    // \ub113\uac8c \uc7a1\ud790\uc218\ub85d \uc88b\uc74c (\ub124\ubaa8 \ubaa8\uc591\uc774 \uc798 \ub9de\uc744 \ub54c\ub9cc)\n    if (!best || res.score > best.score + 0.015 || (Math.abs(res.score - best.score) <= 0.015 && res.area > best.area)) best = res;\n  }\n  // \ub450 \ubc88\uc9f8 \ubc29\ubc95 : \ubc1d\uae30\uac00 \ud655 \ubc14\ub00c\ub294 \uc120(\ud14c\ub450\ub9ac)\uc73c\ub85c \ub458\ub7ec\uc2f8\uc778 \uacf3 (\ud770 \uacac\ubcf8 + \ubc1d\uc740 \ucc45\uc0c1\ucc98\ub7fc \uc0c9\uc774 \ube44\uc2b7\ud560 \ub54c)\n  if (!(best && best.score >= 0.93)) try {\n    var L = new Float32Array(N), gm = new Float32Array(N), gmx = 1;\n    for (i = 0; i < N; i++) L[i] = 0.299 * ch[0][i] + 0.587 * ch[1][i] + 0.114 * ch[2][i];\n    for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {\n      i = y * W + x;\n      var gx = L[i + 1] - L[i - 1], gy = L[i + W] - L[i - W], g = Math.sqrt(gx * gx + gy * gy);\n      gm[i] = g; if (g > gmx) gmx = g;\n    }\n    var gt = otsu_(gm, N, gmx);\n    [1, 0.6, 0.35].forEach(function (k) {\n      var thg = Math.max(6, gt * k), em = new Uint8Array(N);\n      for (var j = 0; j < N; j++) em[j] = gm[j] > thg ? 1 : 0;\n      em = dilateM_(em, W, H, 1);\n      var res2 = maskQuad_(em, W, H);\n      if (res2 && (!best || res2.score > best.score + 0.03)) best = res2;\n    });\n  } catch (e) { }\n  return best;\n}\nfunction paperAt_(dist, W, H, th) {\n  var m = new Uint8Array(W * H);\n  for (var i = 0; i < W * H; i++) m[i] = dist[i] > th ? 1 : 0;\n  return maskQuad_(m, W, H);\n}\nfunction maskQuad_(m, W, H) {\n  var N = W * H, i, x, y;\n  // \ud2c8 \uba54\uc6b0\uae30 (\uae00\uc790 \uc0ac\uc774 \ubc14\ud0d5\uc0c9 \ubd80\ubd84)\n  var r = Math.max(2, Math.round(Math.min(W, H) / 80));\n  m = invM_(dilateM_(invM_(dilateM_(m, W, H, r)), W, H, r));\n  // \uad6c\uba4d \uba54\uc6b0\uae30 : \uac00\uc7a5\uc790\ub9ac\uc5d0\uc11c \uc774\uc5b4\uc9c0\uc9c0 \uc54a\uc740 \ubc14\ud0d5 \ubd80\ubd84\uc740 \uc790\uc7ac \uc548\ucabd\n  var out = new Uint8Array(N), st = [];\n  for (x = 0; x < W; x++) { st.push(x, (H - 1) * W + x); }\n  for (y = 0; y < H; y++) { st.push(y * W, y * W + W - 1); }\n  while (st.length) { var p = st.pop(); if (out[p] || m[p]) continue; out[p] = 1; var px = p % W; if (px > 0) st.push(p - 1); if (px < W - 1) st.push(p + 1); if (p >= W) st.push(p - W); if (p < N - W) st.push(p + W); }\n  for (i = 0; i < N; i++) if (!out[i]) m[i] = 1;\n  // \uac00\uc7a5 \ud070 \ub369\uc5b4\ub9ac\n  var lab = new Int32Array(N), bestId = 0, bestN = 0, id = 0;\n  for (i = 0; i < N; i++) {\n    if (!m[i] || lab[i]) continue;\n    id++; var n = 0; st.push(i); lab[i] = id;\n    while (st.length) { var q = st.pop(); n++; var qx = q % W;\n      if (qx > 0 && m[q - 1] && !lab[q - 1]) { lab[q - 1] = id; st.push(q - 1); }\n      if (qx < W - 1 && m[q + 1] && !lab[q + 1]) { lab[q + 1] = id; st.push(q + 1); }\n      if (q >= W && m[q - W] && !lab[q - W]) { lab[q - W] = id; st.push(q - W); }\n      if (q < N - W && m[q + W] && !lab[q + W]) { lab[q + W] = id; st.push(q + W); } }\n    if (n > bestN) { bestN = n; bestId = id; }\n  }\n  if (!bestId || bestN < N * 0.08 || bestN > N * 0.97) return null;\n  var pts = [];\n  for (y = 0; y < H; y++) { var x0 = -1, x1 = -1; for (x = 0; x < W; x++) if (lab[y * W + x] === bestId) { if (x0 < 0) x0 = x; x1 = x; } if (x0 >= 0) { pts.push({ x: x0, y: y }, { x: x1 + 1, y: y }); } }\n  var h = hull_(pts);\n  if (h.length > 90) { var step = h.length / 90, hh = []; for (var t = 0; t < h.length; t += step) hh.push(h[Math.floor(t)]); h = hh; }\n  var quad = maxQuad_(h);\n  if (!quad) return null;\n  quad = orderQuad_(quad);\n  var qa = polyArea_(quad), fill = bestN / qa, hullFill = qa / polyArea_(h);\n  // \uac00\uc7a5\uc790\ub9ac\uc5d0 \ubd99\uc5b4 \uc798\ub9b0 \uacbd\uc6b0 \ud45c\uc2dc\n  var touch = quad.filter(function (p) { return p.x < 2 || p.y < 2 || p.x > W - 3 || p.y > H - 3; }).length;\n  var score = Math.min(fill, 1 / fill) * Math.min(1, hullFill / 0.92);\n  return { quad: quad, score: score, touch: touch, area: qa / N };\n}\n\n/* ---------- \ud14c\ub450\ub9ac \ubaa8\uc11c\ub9ac \uc815\ubc00\ud558\uac8c \ub9de\ucd94\uae30 : \ub124 \ubcc0\ub9c8\ub2e4 \uc0c9\uc774 \ud655 \ubc14\ub00c\ub294 \uc120\uc744 \ucc3e\uc544 \uc9c1\uc120\uc73c\ub85c \ub9de\ucd98 \ub4a4 \uad50\ucc28\uc810 = \ubaa8\uc11c\ub9ac ---------- */\nfunction refinePaperQuad(D, W, H, quad, passes) {\n  var smp = function (x, y, o) {\n    x = clampi(x, 0, W - 1.001); y = clampi(y, 0, H - 1.001);\n    var x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, i = (y0 * W + x0) * 4, j = i + W * 4;\n    for (var c = 0; c < 3; c++) o[c] = (D[i + c] * (1 - fx) + D[i + 4 + c] * fx) * (1 - fy) + (D[j + c] * (1 - fx) + D[j + 4 + c] * fx) * fy;\n  };\n  var A = [0, 0, 0], B = [0, 0, 0], q = quad.map(function (p) { return { x: p.x, y: p.y }; });\n  passes = passes || 2;\n  for (var pass = 0; pass < passes; pass++) {\n    var cx = 0, cy = 0; q.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });\n    var lines = [];\n    for (var sd = 0; sd < 4; sd++) {\n      var p0 = q[sd], p1 = q[(sd + 1) % 4], dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy) || 1;\n      var tx = dx / len, ty = dy / len, nx = -ty, ny = tx;\n      var mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;\n      if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }   // \ubc14\uae65\ucabd \ubc29\ud5a5\n      var R = Math.max(4, Math.round(len * (pass ? 0.008 : 0.016))), h = Math.max(1.5, len / 400);\n      var pts = [], ns = 48;\n      for (var k = 0; k < ns; k++) {\n        var t = 0.06 + 0.88 * k / (ns - 1), bx = p0.x + dx * t, by = p0.y + dy * t;\n        var best = -1, bs = 0, prof = [], wn = Math.max(2, Math.round(R / 3)), cols = [];\n        // \uc120\uc744 \ub530\ub77c \uc0c9 \uac12\uc744 \ubbf8\ub9ac \uc77d\uc5b4 \ub460 (\ubc14\uae65\ucabd R+wn ~ \uc548\ucabd -R-wn)\n        for (var s0 = -R - wn; s0 <= R + wn; s0++) { var cc = [0, 0, 0]; smp(bx + nx * s0, by + ny * s0, cc); cols.push(cc); }\n        for (var s2 = -R; s2 <= R; s2++) {\n          // \uacc4\ub2e8 \ubaa8\uc591 \ube44\uad50 : \uc548\ucabd wn\uce78 \ud3c9\uade0\uacfc \ubc14\uae65\ucabd wn\uce78 \ud3c9\uade0\uc758 \uc0c9 \ucc28\uc774 (\ubb34\ub2ac\u00b7\uae00\uc790 \uc120\ubcf4\ub2e4 '\uba74\uc774 \ubc14\ub00c\ub294 \uacf3'\uc744 \ucc3e\uc74c)\n          var ia = [0, 0, 0], oa = [0, 0, 0], base = s2 + R + wn;\n          for (var u0 = 1; u0 <= wn; u0++) { var ci = cols[base - u0], co = cols[base + u0]; for (var c3 = 0; c3 < 3; c3++) { ia[c3] += ci[c3]; oa[c3] += co[c3]; } }\n          var dd = Math.sqrt(Math.pow(ia[0] - oa[0], 2) + Math.pow(ia[1] - oa[1], 2) + Math.pow(ia[2] - oa[2], 2)) / wn;\n          prof.push(dd);\n        }\n        var mxv = 0; for (var u = 0; u < prof.length; u++) if (prof[u] > mxv) { mxv = prof[u]; best = u; }\n        if (mxv < 18) continue;\n        bs = best - R;\n        // \uaf2d\uc9d3\uc810 \uadfc\ucc98 \ubcf4\uc815 (\uc120 \uc704 \uc815\ud655\ud55c \uc704\uce58 : \uc55e\ub4a4 \uac12\uc73c\ub85c \uc18c\uc218\uc810\uae4c\uc9c0)\n        var f = 0;\n        if (best > 0 && best < prof.length - 1) { var a1 = prof[best - 1], a2 = prof[best], a3 = prof[best + 1], den = a1 - 2 * a2 + a3; if (den < 0) f = clampi(0.5 * (a1 - a3) / den, -0.5, 0.5); }\n        pts.push({ x: bx + nx * (bs + f), y: by + ny * (bs + f) });\n      }\n      if (pts.length < 10) { lines.push(null); continue; }\n      // \uc9c1\uc120 \ub9de\ucd94\uae30 (\ubc97\uc5b4\ub09c \uc810\uc740 \ube7c\uace0 \ub2e4\uc2dc)\n      var use = pts, L = null;\n      for (var it = 0; it < 4; it++) {\n        L = fitLine_(use); if (!L) break;\n        var res = pts.map(function (p) { return Math.abs((p.x - L.x) * L.nx + (p.y - L.y) * L.ny); });\n        var sr = res.slice().sort(function (a, b) { return a - b; }), med = sr[sr.length >> 1];\n        var lim = Math.max(1.5, med * 2.5);\n        var nu = pts.filter(function (p, i2) { return res[i2] <= lim; });\n        if (nu.length < 8) break;\n        use = nu;\n      }\n      lines.push(L && use.length >= Math.max(8, pts.length * 0.4) ? L : null);\n    }\n    var nq = [];\n    for (var c2 = 0; c2 < 4; c2++) {\n      var La = lines[(c2 + 3) % 4], Lb = lines[c2];\n      var ip = La && Lb ? lineX_(La, Lb) : null;\n      var old = q[c2], lim2 = Math.hypot(q[2].x - q[0].x, q[2].y - q[0].y) * 0.08;\n      nq.push(ip && Math.hypot(ip.x - old.x, ip.y - old.y) < lim2 && ip.x > -2 && ip.y > -2 && ip.x < W + 2 && ip.y < H + 2 ? { x: clampi(ip.x, 0, W), y: clampi(ip.y, 0, H) } : old);\n    }\n    q = nq;\n  }\n  return q;\n}\n/* \ub124\ubaa8 \ub124 \ubcc0\uc758 '\uba74\uc774 \ubc14\ub00c\ub294 \uc815\ub3c4' \ud3c9\uade0 (\uc815\ubc00 \ub9de\ucda4\uc774 \uc815\ub9d0 \ub098\uc544\uc84c\ub294\uc9c0 \ud655\uc778\uc6a9) */\nfunction quadEdgeScore(D, W, H, q) {\n  var tot = 0, n = 0, c, A = [0, 0, 0], B = [0, 0, 0];\n  var smp = function (x, y, o) { var xi = clampi(Math.round(x), 0, W - 1), yi = clampi(Math.round(y), 0, H - 1), i = (yi * W + xi) * 4; for (c = 0; c < 3; c++) o[c] = D[i + c]; };\n  var cx = 0, cy = 0; q.forEach(function (p) { cx += p.x / 4; cy += p.y / 4; });\n  for (var sd = 0; sd < 4; sd++) {\n    var p0 = q[sd], p1 = q[(sd + 1) % 4], dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;\n    if (((p0.x + p1.x) / 2 - cx) * nx + ((p0.y + p1.y) / 2 - cy) * ny < 0) { nx = -nx; ny = -ny; }\n    var h = Math.max(2, len / 250);\n    for (var k = 0; k < 40; k++) {\n      var t = 0.06 + 0.88 * k / 39, x = p0.x + dx * t, y = p0.y + dy * t;\n      smp(x - nx * h, y - ny * h, A); smp(x + nx * h, y + ny * h, B);\n      tot += Math.sqrt(Math.pow(A[0] - B[0], 2) + Math.pow(A[1] - B[1], 2) + Math.pow(A[2] - B[2], 2)); n++;\n    }\n  }\n  return n ? tot / n : 0;\n}\nfunction fitLine_(pts) {\n  var n = pts.length; if (n < 2) return null;\n  var mx = 0, my = 0, i; for (i = 0; i < n; i++) { mx += pts[i].x; my += pts[i].y; } mx /= n; my /= n;\n  var sxx = 0, sxy = 0, syy = 0; for (i = 0; i < n; i++) { var dx = pts[i].x - mx, dy = pts[i].y - my; sxx += dx * dx; sxy += dx * dy; syy += dy * dy; }\n  var th = 0.5 * Math.atan2(2 * sxy, sxx - syy), tx = Math.cos(th), ty = Math.sin(th);\n  return { x: mx, y: my, tx: tx, ty: ty, nx: -ty, ny: tx };\n}\nfunction lineX_(a, b) {\n  var den = a.tx * b.ty - a.ty * b.tx; if (Math.abs(den) < 1e-6) return null;\n  var t = ((b.x - a.x) * b.ty - (b.y - a.y) * b.tx) / den;\n  return { x: a.x + a.tx * t, y: a.y + a.ty * t };\n}\n\n/* \ud68c\uc0c9\uc870 \ucd95\uc18c (\uba74\uc801 \ud3c9\uade0) */\nfunction grayDown(src, sw, sh, f) {\n  var w = Math.max(1, Math.round(sw * f)), h = Math.max(1, Math.round(sh * f));\n  var out = new Float32Array(w * h), cnt = new Float32Array(w * h);\n  for (var y = 0; y < sh; y++) {\n    var oy = Math.min(h - 1, Math.floor(y * f));\n    for (var x = 0; x < sw; x++) {\n      var ox = Math.min(w - 1, Math.floor(x * f)), i = (y * sw + x) * 4, o = oy * w + ox;\n      out[o] += 0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2]; cnt[o]++;\n    }\n  }\n  for (var k = 0; k < out.length; k++) out[k] /= cnt[k] || 1;\n  return { d: out, w: w, h: h };\n}\n\n/* ---------- 3\u00d73 \ud589\ub82c \ub3c4\uc6b0\ubbf8 ---------- */\nfunction hMul(A, B) {\n  var C = [];\n  for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) C.push(A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c]);\n  return C;\n}\nfunction hApply(h, x, y) {\n  var w = h[6] * x + h[7] * y + h[8];\n  return { x: (h[0] * x + h[1] * y + h[2]) / w, y: (h[3] * x + h[4] * y + h[5]) / w };\n}\nfunction cornersOf(W, H) { return [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }]; }\n\n/* \uc5ec\ub7ec \uc810\uc73c\ub85c \ud22c\uc601\ubcc0\ud658 \uad6c\ud558\uae30 (\ucd5c\uc18c\uc81c\uacf1) */\nfunction fitHomography(from, to) {\n  var n = from.length;\n  if (n < 4) return null;\n  var nm = function (pts) {\n    var mx = 0, my = 0, d = 0, i;\n    for (i = 0; i < pts.length; i++) { mx += pts[i].x; my += pts[i].y; }\n    mx /= pts.length; my /= pts.length;\n    for (i = 0; i < pts.length; i++) d += Math.hypot(pts[i].x - mx, pts[i].y - my);\n    var s = Math.SQRT2 / ((d / pts.length) || 1);\n    return { T: [s, 0, -s * mx, 0, s, -s * my, 0, 0, 1], Ti: [1 / s, 0, mx, 0, 1 / s, my, 0, 0, 1], s: s, mx: mx, my: my };\n  };\n  var Nf = nm(from), Nt = nm(to);\n  var AtA = [], Atb = [0, 0, 0, 0, 0, 0, 0, 0], i, j, k;\n  for (i = 0; i < 8; i++) { AtA.push([0, 0, 0, 0, 0, 0, 0, 0]); }\n  for (k = 0; k < n; k++) {\n    var u = (from[k].x - Nf.mx) * Nf.s, v = (from[k].y - Nf.my) * Nf.s;\n    var x = (to[k].x - Nt.mx) * Nt.s, y = (to[k].y - Nt.my) * Nt.s;\n    var rows = [[u, v, 1, 0, 0, 0, -u * x, -v * x, x], [0, 0, 0, u, v, 1, -u * y, -v * y, y]];\n    rows.forEach(function (r) {\n      for (i = 0; i < 8; i++) { Atb[i] += r[i] * r[8]; for (j = 0; j < 8; j++) AtA[i][j] += r[i] * r[j]; }\n    });\n  }\n  var M = AtA.map(function (r, idx) { return r.concat([Atb[idx]]); });\n  for (i = 0; i < 8; i++) {\n    var p = i;\n    for (j = i + 1; j < 8; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j;\n    var t = M[i]; M[i] = M[p]; M[p] = t;\n    if (Math.abs(M[i][i]) < 1e-12) return null;\n    for (j = 0; j < 8; j++) {\n      if (j === i) continue;\n      var f = M[j][i] / M[i][i];\n      for (var c2 = i; c2 < 9; c2++) M[j][c2] -= f * M[i][c2];\n    }\n  }\n  var h = [];\n  for (i = 0; i < 8; i++) h.push(M[i][8] / M[i][i]);\n  h.push(1);\n  var H = hMul(Nt.Ti, hMul(h, Nf.T));\n  var s9 = H[8];\n  return H.map(function (v2) { return v2 / s9; });\n}\n\nfunction grayFit(src, sw, sh, w, h) {\n  var g = grayDown(src, sw, sh, w / sw);\n  var out = new Float32Array(w * h);\n  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) out[y * w + x] = g.d[Math.min(g.h - 1, y) * g.w + Math.min(g.w - 1, x)];\n  return out;\n}\nfunction warpGrayH(g, H, outW, outH) {\n  var out = new Float32Array(outW * outH).fill(-1);\n  for (var y = 0; y < outH; y++) for (var x = 0; x < outW; x++) {\n    var u = x + 0.5, v = y + 0.5, w = H[6] * u + H[7] * v + H[8];\n    var sx = (H[0] * u + H[1] * v + H[2]) / w - 0.5, sy = (H[3] * u + H[4] * v + H[5]) / w - 0.5;\n    if (sx < 0 || sy < 0 || sx > g.w - 1 || sy > g.h - 1) continue;\n    var x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(x0 + 1, g.w - 1), y1 = Math.min(y0 + 1, g.h - 1), fx = sx - x0, fy = sy - y0;\n    out[y * outW + x] = (g.d[y0 * g.w + x0] * (1 - fx) + g.d[y0 * g.w + x1] * fx) * (1 - fy) + (g.d[y1 * g.w + x0] * (1 - fx) + g.d[y1 * g.w + x1] * fx) * fy;\n  }\n  return out;\n}\n\nfunction globalNcc(a, b, w, h) {\n  var mg = Math.round(Math.min(w, h) * 0.04), n = 0, ma = 0, mb = 0, i, x, y;\n  for (y = mg; y < h - mg; y++) for (x = mg; x < w - mg; x++) { i = y * w + x; if (b[i] < 0) continue; ma += a[i]; mb += b[i]; n++; }\n  if (n < w * h * 0.3) return -1;\n  ma /= n; mb /= n;\n  var sa = 0, sb = 0, cv2 = 0;\n  for (y = mg; y < h - mg; y++) for (x = mg; x < w - mg; x++) {\n    i = y * w + x; if (b[i] < 0) continue;\n    var da = a[i] - ma, db = b[i] - mb; sa += da * da; sb += db * db; cv2 += da * db;\n  }\n  return cv2 / (Math.sqrt(sa * sb) + 1e-6);\n}\n\n/*\n * \uc790\ub3d9 \ubbf8\uc138 \ub9de\ucda4 : \uacac\ubcf8 \uc5ec\ub7ec \uacf3\uc758 \uc791\uc740 \uc870\uac01\uc744 \uc785\uace0\ud488\uc5d0\uc11c \ucc3e\uc544 \uc704\uce58\ub97c \ub2e4\uc2dc \uacc4\uc0b0\n * quad : \uc785\uace0\ud488 \uc0ac\uc9c4\uc5d0\uc11c \uacac\ubcf8 \ub124 \ubaa8\uc11c\ub9ac \uc704\uce58 (\ub300\ub7b5)\n */\nfunction refineQuad(P, pw, ph, quad, S, W, H, fromLevel, toLevel) {\n  var Hs2p = solveHomography(cornersOf(W, H), quad);\n  if (!Hs2p) return { quad: quad, used: 0 };\n  var levels = [{ size: 200, patch: 36, R: 18, gx: 5, gy: 4 }, { size: 320, patch: 44, R: 16, gx: 6, gy: 5 }, { size: 640, patch: 40, R: 6, gx: 9, gy: 7 }, { size: 900, patch: 36, R: 3, gx: 10, gy: 8 }];\n  var used = 0, resid = 0;\n  for (var li = fromLevel || 0; li < (toLevel == null ? levels.length : Math.min(levels.length, toLevel + 1)); li++) {\n    var lv = levels[li];\n    var f = Math.min(1, lv.size / Math.max(W, H));\n    var w = Math.max(16, Math.round(W * f)), h = Math.max(16, Math.round(H * f));\n    var a = grayFit(S, W, H, w, h); boxBlur(a, w, h, 1);\n    var side = Math.max(Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y), Math.hypot(quad[3].x - quad[0].x, quad[3].y - quad[0].y));\n    var fp = Math.min(1, (Math.max(w, h) * 1.3) / Math.max(side, 1));\n    var pg = grayDown(P, pw, ph, fp); boxBlur(pg.d, pg.w, pg.h, 1);\n    // \uc791\uc5c5 \uc88c\ud45c \u2192 \uacac\ubcf8 \uc88c\ud45c \u2192 \uc0ac\uc9c4 \uc88c\ud45c \u2192 \ucd95\uc18c \uc0ac\uc9c4 \uc88c\ud45c\n    var Hw = hMul([fp, 0, 0, 0, fp, 0, 0, 0, 1], hMul(Hs2p, [1 / f, 0, 0, 0, 1 / f, 0, 0, 0, 1]));\n    var b = warpGrayH(pg, Hw, w, h);\n    var ps = lv.patch, R = lv.R, half = ps >> 1, from = [], to = [];\n    for (var iy = 0; iy < lv.gy; iy++) for (var ix = 0; ix < lv.gx; ix++) {\n      var cx = Math.round((ix + 0.5) * w / lv.gx), cy = Math.round((iy + 0.5) * h / lv.gy);\n      var x0 = cx - half, y0 = cy - half;\n      if (x0 - R < 0 || y0 - R < 0 || x0 + ps + R > w || y0 + ps + R > h) continue;\n      var ma = 0, sa = 0, xx, yy, idx;\n      for (yy = 0; yy < ps; yy++) for (xx = 0; xx < ps; xx++) ma += a[(y0 + yy) * w + x0 + xx];\n      ma /= ps * ps;\n      for (yy = 0; yy < ps; yy++) for (xx = 0; xx < ps; xx++) { var dv = a[(y0 + yy) * w + x0 + xx] - ma; sa += dv * dv; }\n      sa = Math.sqrt(sa / (ps * ps));\n      if (sa < 10) continue;    // \ubb34\ub2ac \uc5c6\ub294 \uacf3\uc740 \uac74\ub108\ub700\n      var best = -2, bdx = 0, bdy = 0, map = {};\n      for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) {\n        var mb = 0, sb = 0, cov = 0, bad = false;\n        for (yy = 0; yy < ps && !bad; yy++) for (xx = 0; xx < ps; xx++) {\n          var bv = b[(y0 + dy + yy) * w + x0 + dx + xx];\n          if (bv < 0) { bad = true; break; }\n          mb += bv;\n        }\n        if (bad) continue;\n        mb /= ps * ps;\n        for (yy = 0; yy < ps; yy++) {\n          var ra = (y0 + yy) * w + x0, rb = (y0 + dy + yy) * w + x0 + dx;\n          for (xx = 0; xx < ps; xx++) {\n            var bb = b[rb + xx] - mb;\n            sb += bb * bb; cov += (a[ra + xx] - ma) * bb;\n          }\n        }\n        var ncc = cov / (Math.sqrt(sb) * sa * ps + 1e-6);\n        map[dx + ',' + dy] = ncc;\n        if (ncc > best) { best = ncc; bdx = dx; bdy = dy; }\n      }\n      if (best < 0.6) continue;\n      // \ube44\uc2b7\ud558\uac8c \ub9de\ub294 \uacf3\uc774 \ub610 \uc788\uc73c\uba74(\ubc18\ubcf5 \ubb34\ub2ac) \ubbff\uc744 \uc218 \uc5c6\uc73c\ubbc0\ub85c \uac74\ub108\ub700\n      var second = -2;\n      for (var key in map) {\n        var kk2 = key.split(','), ddx = +kk2[0], ddy = +kk2[1];\n        if (Math.abs(ddx - bdx) > 2 || Math.abs(ddy - bdy) > 2) { if (map[key] > second) second = map[key]; }\n      }\n      if (second > best - 0.1) continue;\n      // \uc18c\uc218\uc810 \uc704\uce58 \ubcf4\uc815\n      var sub = function (m1, c0, p1) { var den = m1 - 2 * c0 + p1; return Math.abs(den) < 1e-9 ? 0 : clampi(0.5 * (m1 - p1) / den, -0.5, 0.5); };\n      var g0 = map[bdx + ',' + bdy];\n      var ox = (map[(bdx - 1) + ',' + bdy] != null && map[(bdx + 1) + ',' + bdy] != null) ? sub(map[(bdx - 1) + ',' + bdy], g0, map[(bdx + 1) + ',' + bdy]) : 0;\n      var oy = (map[bdx + ',' + (bdy - 1)] != null && map[bdx + ',' + (bdy + 1)] != null) ? sub(map[bdx + ',' + (bdy - 1)], g0, map[bdx + ',' + (bdy + 1)]) : 0;\n      from.push({ x: cx / f, y: cy / f });\n      var pp = hApply(Hs2p, (cx + bdx + ox) / f, (cy + bdy + oy) / f);\n      to.push(pp);\n    }\n    if (from.length < 6) continue;\n    // \ub9de\uc9c0 \uc54a\ub294 \uc810 \uac78\ub7ec\ub0b4\uae30 (\uc5ec\ub7ec \ubc88 \ubb34\uc791\uc704\ub85c \uace8\ub77c \uac00\uc7a5 \ub9ce\uc774 \ub9de\ub294 \uacc4\uc0b0 \ucc44\ud0dd)\n    var thr = 2.5 / fp, bestIn = null;\n    var seed = 12345, rnd = function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };\n    for (var it = 0; it < 300; it++) {\n      var pick = [];\n      while (pick.length < 4) { var r0 = Math.floor(rnd() * from.length); if (pick.indexOf(r0) < 0) pick.push(r0); }\n      var Hc = solveHomography(pick.map(function (k) { return from[k]; }), pick.map(function (k) { return to[k]; }));\n      if (!Hc) continue;\n      var inl = [];\n      for (var k3 = 0; k3 < from.length; k3++) {\n        var q3 = hApply(Hc, from[k3].x, from[k3].y);\n        if (Math.hypot(q3.x - to[k3].x, q3.y - to[k3].y) <= thr) inl.push(k3);\n      }\n      if (!bestIn || inl.length > bestIn.length) bestIn = inl;\n    }\n    if (!bestIn || bestIn.length < 6) continue;\n    from = bestIn.map(function (k) { return from[k]; }); to = bestIn.map(function (k) { return to[k]; });\n    var Hn = fitHomography(from, to);\n    if (Hn) {\n      // \ub108\ubb34 \ud06c\uac8c \ubc14\ub00c\uba74(\uc798\ubabb \ucc3e\uc74c) \ubc84\ub9bc\n      var nq = cornersOf(W, H).map(function (p) { return hApply(Hn, p.x, p.y); });\n      var oq = cornersOf(W, H).map(function (p) { return hApply(Hs2p, p.x, p.y); });\n      var move = Math.max.apply(null, nq.map(function (p, k) { return Math.hypot(p.x - oq[k].x, p.y - oq[k].y); }));\n      if (move < side * 0.15) {\n        // \uc804\uccb4\uac00 \ub354 \uc798 \uacb9\uce60 \ub54c\ub9cc \ubc14\uafc8\n        var Hw2 = hMul([fp, 0, 0, 0, fp, 0, 0, 0, 1], hMul(Hn, [1 / f, 0, 0, 0, 1 / f, 0, 0, 0, 1]));\n        var b2 = warpGrayH(pg, Hw2, w, h);\n        if (globalNcc(a, b2, w, h) >= globalNcc(a, b, w, h) - 0.005) { Hs2p = Hn; used = from.length; }\n      }\n    }\n  }\n  return { quad: cornersOf(W, H).map(function (p) { return hApply(Hs2p, p.x, p.y); }), used: used };\n}\n\n\n/*\n * \ub300\ub7b5 \uc704\uce58 \ucc3e\uae30 : \uc785\uace0\ud488 \uc0ac\uc9c4 \uc548\uc5d0\uc11c \ud55c\ub3c4\uacac\ubcf8\uc774 \uc788\ub294 \uacf3(\uc704\uce58\u00b7\ud06c\uae30\u00b7\uae30\uc6b8\uae30)\uc744 \ucc3e\uc544 \ub124 \ubaa8\uc11c\ub9ac \ucd94\uc815\n * (\uc678\ubd80 \ud504\ub85c\uadf8\ub7a8 \uc5c6\uc774 \uacc4\uc0b0)\n */\nfunction coarseQuad(P, pw, ph, S, W, H, quick, wide) {\n  var best = null;\n  var search = function (TW, PL, scales, angles, step, around) {\n    var tw = TW, th = Math.round(TW * H / W);\n    if (th > TW) { th = TW; tw = Math.max(8, Math.round(TW * W / H)); }\n    var t = grayFit(S, W, H, tw, th); boxBlur(t, tw, th, 1);\n    var mt = 0, i, j; for (i = 0; i < t.length; i++) mt += t[i]; mt /= t.length;\n    var st = 0; for (i = 0; i < t.length; i++) { t[i] -= mt; st += t[i] * t[i]; } st = Math.sqrt(st) || 1;\n    var fp = PL / Math.max(pw, ph);\n    var pg = grayDown(P, pw, ph, fp); boxBlur(pg.d, pg.w, pg.h, 1);\n    var G = pg.d, gw = pg.w, gh = pg.h, n = tw * th;\n    var us = new Float32Array(n), vs = new Float32Array(n);\n    for (j = 0; j < th; j++) for (i = 0; i < tw; i++) { us[j * tw + i] = i - tw / 2 + 0.5; vs[j * tw + i] = j - th / 2 + 0.5; }\n    var top = null;\n    scales.forEach(function (f) {\n      var k = (f * Math.max(gw, gh) * (tw >= th ? 1 : th / tw)) / Math.max(tw, th);\n      if (tw >= th) k = f * gw / tw; else k = f * gh / th;\n      angles.forEach(function (ang) {\n        var a = ang * Math.PI / 180, ca = Math.cos(a) * k, sa = Math.sin(a) * k;\n        var cx0, cx1, cy0, cy1;\n        if (around) { cx0 = around.cx * fp - step * 3; cx1 = around.cx * fp + step * 3; cy0 = around.cy * fp - step * 3; cy1 = around.cy * fp + step * 3; }\n        else { cx0 = 0; cx1 = gw; cy0 = 0; cy1 = gh; }\n        for (var cy = cy0; cy <= cy1; cy += step) for (var cx = cx0; cx <= cx1; cx += step) {\n          var sm = 0, ss = 0, sc = 0, out = 0, s1 = 0, s2 = 0;\n          for (var q = 0; q < n; q++) {\n            var x = Math.round(cx + us[q] * ca - vs[q] * sa), y = Math.round(cy + us[q] * sa + vs[q] * ca);\n            if (x < 0 || y < 0 || x >= gw || y >= gh) { out++; if (out > n * 0.12) break; continue; }\n            var g = G[y * gw + x], tv = t[q];\n            sm += g; ss += g * g; sc += g * tv; s1 += tv; s2 += tv * tv;\n          }\n          if (out > n * 0.12) continue;\n          var m = n - out;\n          var varg = ss - sm * sm / m, vart = s2 - s1 * s1 / m;\n          if (varg <= 1e-6 || vart <= 1e-6) continue;\n          var ncc = (sc - sm * s1 / m) / Math.sqrt(varg * vart);\n          if (!top || ncc > top.ncc) top = { ncc: ncc, cx: cx / fp, cy: cy / fp, f: f, ang: ang, k: k / fp, tw: tw, th: th };\n        }\n      });\n    });\n    return top;\n  };\n  var scales = [], f;\n  for (f = 0.3; f <= (wide ? 1.5 : 1.06); f *= 1.12) scales.push(f);\n  // \ub113\uac8c \ucc3e\uae30 : \ub9ce\uc774 \uae30\uc6b4 \uac83, \uac70\uafb8\ub85c(180\u00b0), \uc606\uc73c\ub85c \ub3cc\ub9b0 \uac83(90\u00b0\u00b7270\u00b0)\uae4c\uc9c0\n  var angles = wide ? [-35, -28, -21, -14, -7, 0, 7, 14, 21, 28, 35, 180, 83, 90, 97, -83, -90, -97] : [-14, -7, 0, 7, 14];\n  best = search(36, 110, scales, angles, 3, null);\n  if (!best) return null;\n  if (quick) {   // \uce74\uba54\ub77c \ud654\uba74\uc6a9 \ube60\ub978 \ucc3e\uae30 (\ud55c \ub2e8\uacc4\ub9cc)\n    var a0 = best.ang * Math.PI / 180, c0 = Math.cos(a0) * best.k, s0 = Math.sin(a0) * best.k, hw0 = best.tw / 2, hh0 = best.th / 2;\n    return { score: best.ncc, quad: [[-hw0, -hh0], [hw0, -hh0], [hw0, hh0], [-hw0, hh0]].map(function (p) { return { x: best.cx + p[0] * c0 - p[1] * s0, y: best.cy + p[0] * s0 + p[1] * c0 }; }) };\n  }\n  var sc2 = [best.f / 1.08, best.f / 1.04, best.f, best.f * 1.04, best.f * 1.08];\n  var an2 = [best.ang - 4, best.ang - 2, best.ang, best.ang + 2, best.ang + 4];\n  var b2 = search(64, 240, sc2, an2, 1.5, best);\n  if (b2 && b2.ncc > best.ncc - 0.05) best = b2;\n  var a = best.ang * Math.PI / 180, ca = Math.cos(a) * best.k, sa = Math.sin(a) * best.k;\n  var hw = best.tw / 2, hh = best.th / 2;\n  var quad = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(function (p) {\n    return { x: best.cx + p[0] * ca - p[1] * sa, y: best.cy + p[0] * sa + p[1] * ca };\n  });\n  return { quad: quad, score: best.ncc };\n}\n\n/* \uc790\ub3d9 \ub9de\ucda4 \uc804\uccb4 : \ub300\ub7b5 \uc704\uce58 \u2192 \uc815\ubc00 \ub9de\ucda4 \u2192 \uc5bc\ub9c8\ub098 \uc798 \uacb9\uce58\ub294\uc9c0 \uc810\uc218 */\nfunction autoAlign(P, pw, ph, S, W, H, initQuad) {\n  if (initQuad) {   // \uce74\uba54\ub77c \ud654\uba74\uc5d0\uc11c \uc774\ubbf8 \ucc3e\uc740 \uc704\uce58\uac00 \uc788\uc73c\uba74 \uadf8\uac83\ubd80\ud130 \uc0ac\uc6a9\n    var ri = autoAlign2_(P, pw, ph, S, W, H, { quad: initQuad, score: 1 });\n    if (ri && ri.score >= 0.8) return ri;\n  }\n  var c = coarseQuad(P, pw, ph, S, W, H);\n  var r = c ? autoAlign2_(P, pw, ph, S, W, H, c) : null;\n  if (r && r.score >= 0.8) return r;\n  // \ud55c \ubc88 \ub354 : \ub354 \ub9ce\uc774 \uae30\uc6b8\uc5c8\uac70\ub098 \uac70\uafb8\ub85c \ucc0d\ud78c \uacbd\uc6b0\uae4c\uc9c0 \ucc3e\uae30\n  var c2 = coarseQuad(P, pw, ph, S, W, H, false, true);\n  var r2 = c2 ? autoAlign2_(P, pw, ph, S, W, H, c2) : null;\n  if (r2 && (!r || r2.score > r.score)) r = r2;\n  return r;\n}\nfunction autoAlign2_(P, pw, ph, S, W, H, c) {\n  var rf = refineQuad(P, pw, ph, c.quad, S, W, H);\n  var r2 = refineQuad(P, pw, ph, rf.quad, S, W, H, 2);   // \uace0\ud574\uc0c1\ub3c4\ub85c \ud55c \ubc88 \ub354 \ub2e4\ub4ec\uae30\n  if (r2.used >= 6) rf = r2;\n  var w = Math.min(320, W), h = Math.max(8, Math.round(H * w / W));\n  var a = grayFit(S, W, H, w, h);\n  var f = w / W;\n  var side = Math.max(Math.hypot(rf.quad[1].x - rf.quad[0].x, rf.quad[1].y - rf.quad[0].y), 1);\n  var fp = Math.min(1, w * 1.3 / side);\n  var pg = grayDown(P, pw, ph, fp);\n  var Hs = solveHomography(cornersOf(W, H), rf.quad);\n  var b = warpGrayH(pg, hMul([fp, 0, 0, 0, fp, 0, 0, 0, 1], hMul(Hs, [1 / f, 0, 0, 0, 1 / f, 0, 0, 0, 1])), w, h);\n  return { quad: rf.quad, coarse: c.score, score: globalNcc(a, b, w, h), used: rf.used };\n}\n\n/* \uc120\uba85\ub3c4 : \uac00\uc6b4\ub370 \uc601\uc5ed\uc758 \ubc1d\uae30 \ubcc0\ud654(\uac00\uc7a5\uc790\ub9ac \uac15\ub3c4) \ud3c9\uade0 */\nfunction sharpness(D, W, H) {\n  var s = 0, n = 0, x, y, i, g = function (k) { return 0.299 * D[k] + 0.587 * D[k + 1] + 0.114 * D[k + 2]; };\n  for (y = Math.round(H * 0.1); y < H * 0.9 - 1; y += 2) for (x = Math.round(W * 0.1); x < W * 0.9 - 1; x += 2) {\n    i = (y * W + x) * 4;\n    if (D[i + 3] < 200) continue;\n    var c0 = g(i), dx = g(i + 4) - c0, dy = g(i + W * 4) - c0;\n    s += Math.abs(dx) + Math.abs(dy); n++;\n  }\n  return n ? s / n : 0;\n}\n\n\n/* ---------- \uae00\uc790 \ube44\uad50 : \uacac\ubcf8 \uae00\uc790\uc640 \uc785\uace0\ud488 \uae00\uc790\ub97c \ud55c \uae00\uc790\uc529 \ub300\uc870 ---------- */\nfunction normText(s) {\n  return String(s || '').replace(/[\\s\\u200b\\ufeff]+/g, '')\n    .replace(/[\\uFF01-\\uFF5E]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })\n    .replace(/[\u2018\u2019`]/g, \"'\").replace(/[\u201c\u201d]/g, '\"').replace(/[\u318d\u00b7]/g, '\u00b7');\n}\nfunction textDiff(sampleText, photoText) {\n  var a = normText(sampleText).slice(0, 2500), b = normText(photoText).slice(0, 2500);\n  var n = a.length, m = b.length, W = m + 1, i, j;\n  var L = new Uint16Array((n + 1) * (m + 1));\n  for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) {\n    L[i * W + j] = a[i] === b[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);\n  }\n  var ops = []; i = 0; j = 0;\n  while (i < n && j < m) {\n    if (a[i] === b[j]) { ops.push(['=', a[i]]); i++; j++; }\n    else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) { ops.push(['-', a[i]]); i++; }\n    else { ops.push(['+', b[j]]); j++; }\n  }\n  while (i < n) ops.push(['-', a[i++]]);\n  while (j < m) ops.push(['+', b[j++]]);\n  // \ub2e4\ub978 \ubd80\ubd84 \ubb36\uae30 (\uc0ac\uc774\uc5d0 \uac19\uc740 \uae00\uc790\uac00 2\uac1c \uc774\ud558\uba74 \ud558\ub098\ub85c)\n  var changes = [], cur = null, eqRun = 0, k;\n  for (k = 0; k < ops.length; k++) {\n    var o = ops[k];\n    if (o[0] === '=') {\n      if (cur) { eqRun++; cur.tail += o[1]; if (eqRun > 2) { cur.tail = cur.tail.slice(0, -eqRun); changes.push(cur); cur = null; } }\n      continue;\n    }\n    if (!cur) {\n      var before = '';\n      for (var q = k - 1; q >= 0 && before.length < 6; q--) if (ops[q][0] !== '+') before = ops[q][1] + before;\n      cur = { a: '', b: '', before: before, idx: k, tail: '' };\n    } else if (cur.tail) { cur.a += cur.tail; cur.b += cur.tail; cur.tail = ''; }\n    eqRun = 0;\n    if (o[0] === '-') cur.a += o[1]; else cur.b += o[1];\n  }\n  if (cur) { cur.tail = ''; changes.push(cur); }\n  changes.forEach(function (ch) {\n    var after = '', cnt = 0;\n    for (var q2 = ch.idx; q2 < ops.length && after.length < 6; q2++) { if (ops[q2][0] === '=') { cnt++; if (cnt > 0) after += ops[q2][1]; } }\n    ch.after = after;\n    delete ch.tail; delete ch.idx;\n  });\n  var lcs = L[0];\n  return { sim: (n + m) ? Math.round(2 * lcs / (n + m) * 1000) / 10 : 100, changes: changes, aLen: n, bLen: m };\n}\n\nif (typeof module !== 'undefined') module.exports = { quadEdgeScore: quadEdgeScore, detectPaper: detectPaper, refinePaperQuad: refinePaperQuad, solveHomography: solveHomography, warpQuadData: warpQuadData, computeDiffData: computeDiffData, refineQuad: refineQuad, autoAlign: autoAlign, coarseQuad: coarseQuad, textDiff: textDiff };\n";
 
 /* ======================= 기본 값 ======================= */
 var TYPES = ['주상표', '보조상표', '지박스', '왕관', '기타'];
@@ -1455,7 +1456,7 @@ function onNavChange(st) {
   for (var i = 0; i < steps; i++) handleBack();
 }
 function handleBack() {
-  if (NAV.exiting) { try { history.back(); } catch (e) { } return; }
+  if (NAV.exiting) return;   // 종료 중에는 아무것도 하지 않음
   if ($('exitDlg').style.display === 'flex') { exitCancel(); return; }
   if ($('delDlg').style.display === 'flex') { closeDelDlg(); return; }
   if ($('zoom').style.display === 'block') { $('zoom').style.display = 'none'; return; }
@@ -1474,8 +1475,15 @@ function exitCancel() { $('exitDlg').style.display = 'none'; navPush(); }
 function exitOk() {
   $('exitDlg').style.display = 'none';
   NAV.exiting = true;
-  try { history.back(); } catch (e) { }
-  setTimeout(function () { NAV.exiting = false; toast('휴대폰 뒤로 버튼을 한 번 더 누르면 앱이 종료됩니다.', 3000); }, 800);
+  try { window.close(); } catch (e) { }
+  // 앱 안에서 쌓인 화면 기록을 모두 지나 맨 처음 화면 밖으로 나가기 → 설치한 앱은 그대로 닫힘
+  try { var n = history.length - 1; if (n > 0) history.go(-n); } catch (e) { }
+  setTimeout(function () { try { history.back(); } catch (e) { } }, 300);
+  setTimeout(function () {   // 그래도 나가지지 않는 환경 (구글 화면 안 등)
+    if (document.hidden) return;
+    NAV.exiting = false; navPush();
+    toast('휴대폰 홈 버튼(가운데)을 누르면 앱이 닫힙니다.', 3000);
+  }, 2500);
 }
 
 /* ======================= 사진·바코드 ======================= */
@@ -2004,60 +2012,136 @@ function drawGhost(g, quad, alpha) {
   g.drawImage(im, 0, 0);
   g.restore();
 }
+/* ---------- 견본 확인 보조 작업자 : 화면 그리기와 따로 계산해서 초록 테두리가 멈추지 않게 ---------- */
+var VW = { w: null, busy: false, id: 0, sample: null, cb: null };
+function verifyCore_(MP, mw, mh, SM, GA, tries) {
+  var gw = 160, gh = Math.max(8, Math.round(SM.h * gw / SM.w));
+  for (var i = 0; i < tries.length; i++) {
+    try {
+      var rf = refineQuad(MP, mw, mh, tries[i].q, SM.d, SM.w, SM.h, tries[i].lv, 2);
+      if (rf.used < 6) continue;
+      var Hs = solveHomography(cornersOf(gw, gh), rf.quad);
+      var gb = warpGrayH(grayDown(MP, mw, mh, 1), Hs, gw, gh);
+      if (globalNcc(GA, gb, gw, gh) >= 0.6) return { quad: rf.quad, sh: tries[i].sh };
+    } catch (e) { }
+  }
+  return null;
+}
+function coarseCore_(SP, sw, sh, SS, f, f2) {
+  var c = coarseQuad(SP, sw, sh, SS.d, SS.w, SS.h, true);
+  if (!c || c.score < 0.55) return null;
+  return c.quad.map(function (p) { return { x: p.x * f2 / f, y: p.y * f2 / f }; });
+}
+function workerMain_() {
+  var SM = null, SS = null, GA = null;
+  self.onmessage = function (e) {
+    var m = e.data, t0 = Date.now(), res = null;
+    try {
+      if (m.cmd === 'paper') { var pr = detectPaper(m.d, m.w, m.h); self.postMessage({ id: m.id, res: pr, cost: Date.now() - t0 }); return; }
+      if (m.cmd === 'sample') { SM = m.mid; SS = m.small; var gw = 160, gh = Math.max(8, Math.round(SM.h * gw / SM.w)); GA = grayFit(SM.d, SM.w, SM.h, gw, gh); self.postMessage({ id: m.id, ok: true }); return; }
+      var tries = m.tries || [];
+      if (m.small && SS) { var cq = coarseCore_(m.small.d, m.small.w, m.small.h, SS, m.small.f, m.f2); if (cq) tries = tries.concat([{ q: cq, lv: 0, sh: 0 }]); }
+      res = verifyCore_(m.mp.d, m.mp.w, m.mp.h, SM, GA, tries);
+      self.postMessage({ id: m.id, res: res, cost: Date.now() - t0 });
+    } catch (err) { self.postMessage({ id: m.id, res: null, err: String(err), cost: Date.now() - t0 }); }
+  };
+}
+var PW = { w: null, busy: false, id: 0, cb: null };   // 테두리 다시 찾기 전용
+function wkStart(o) {
+  if (o.w && o.busy && Date.now() - o.t > 4000) { try { o.w.terminate(); } catch (e) { } o.w = false; o.busy = false; o.cb = null; }   // 응답이 없으면 포기
+  if (o.w !== null) return o.w;
+  try {
+    var src = CORE_SRC + '\n' + verifyCore_.toString() + '\n' + coarseCore_.toString() + '\n(' + workerMain_.toString() + ')();';
+    o.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    o.w.onmessage = function (e) { var cb = o.cb; o.busy = false; o.cb = null; if (cb) cb(e.data); };
+    o.w.onerror = function () { o.busy = false; o.cb = null; o.w = false; };   // 보조 작업자를 못 쓰면 화면 쪽에서 직접 계산
+  } catch (e) { o.w = false; }
+  return o.w;
+}
+function wkPost(o, msg, transfer, cb) {
+  if (!wkStart(o)) return false;
+  o.busy = true; o.cb = cb; msg.id = ++o.id; o.t = Date.now();
+  try { o.w.postMessage(msg, transfer || []); } catch (e) { o.busy = false; o.cb = null; return false; }
+  return true;
+}
+function vwStart() { return wkStart(VW); }
+function vwPost(msg, transfer, cb) { return wkPost(VW, msg, transfer, cb); }
+/* ---------- 자재 테두리 실시간 따라가기 (한도견본 스캔·검사 촬영 공통) ----------
+   한 번 찾으면 바로 전 테두리 근처만 살펴서 따라가므로 아주 빠름 (휴대폰에서도 0.1초 이내).
+   40번에 한 번, 또는 놓치면 처음부터 다시 찾음. */
+function paperTrack(v, R, ps) {
+  var pq = null;
+  CAM.pN = (CAM.pN || 0) + 1;
+  // 따라가는 중에는 0.4초마다 보조 작업자가 처음부터 다시 찾아서 어긋남을 바로잡음 (화면은 멈추지 않음)
+  var useP = CAM.pTrack && wkStart(PW);
+  if (useP && !PW.busy && Date.now() - (CAM.pReT || 0) > 400) {
+    CAM.pReT = Date.now();
+    var fR = 360 / Math.max(R.vw, R.vh), rc = CAM.reC || (CAM.reC = document.createElement('canvas'));
+    rc.width = Math.round(R.vw * fR); rc.height = Math.round(R.vh * fR);
+    rc.getContext('2d').drawImage(v, 0, 0, rc.width, rc.height);
+    var RD = pixels(rc);
+    wkPost(PW, { cmd: 'paper', d: RD, w: rc.width, h: rc.height }, [RD.buffer], function (m) {
+      var r = m && m.res;
+      if (!CAM.pTrack || !r || r.score < 0.85 || r.touch > 0 || r.area < 0.08) return;
+      var nq = r.quad.map(function (p) { return { x: p.x / fR, y: p.y / fR }; }), cq = CAM.pTrack.q;
+      var dg = Math.hypot(cq[2].x - cq[0].x, cq[2].y - cq[0].y) || 1, off = 0;
+      for (var i = 0; i < 4; i++) off = Math.max(off, Math.hypot(nq[i].x - cq[i].x, nq[i].y - cq[i].y));
+      if (off > dg * 0.03) CAM.pTrack.q = nq;   // 많이 어긋났으면 새로 찾은 자리에서 다시 따라가기
+    });
+  }
+  if (CAM.pTrack && Date.now() - CAM.pTrack.t < 600 && (useP || CAM.pN % 40)) {
+    try {
+      var fT = 400 / Math.max(R.vw, R.vh);
+      ps.width = Math.round(R.vw * fT); ps.height = Math.round(R.vh * fT);
+      ps.getContext('2d').drawImage(v, 0, 0, ps.width, ps.height);
+      var TD = pixels(ps), q0 = CAM.pTrack.q.map(function (p) { return { x: p.x * fT, y: p.y * fT }; });
+      var q1 = refinePaperQuad(TD, ps.width, ps.height, q0, 1), es = quadEdgeScore(TD, ps.width, ps.height, q1);
+      if (es >= 22 && es >= CAM.pTrack.es * 0.75) {
+        var inside = q1.every(function (p) { return p.x > 2 && p.y > 2 && p.x < ps.width - 3 && p.y < ps.height - 3; });
+        pq = { quad: q1.map(function (p) { return { x: p.x / fT, y: p.y / fT }; }), good: inside, touch: inside ? 0 : 1, glare: 0, es: es };
+      }
+    } catch (eT) { pq = null; }
+  }
+  if (!pq) {
+    try { pq = paperInFrame(v, R, ps); } catch (e0) { pq = null; }
+    if (pq && pq.good) try {
+      var fE = 400 / Math.max(R.vw, R.vh); ps.width = Math.round(R.vw * fE); ps.height = Math.round(R.vh * fE);
+      ps.getContext('2d').drawImage(v, 0, 0, ps.width, ps.height);
+      var ED = pixels(ps), qe = pq.quad.map(function (p) { return { x: p.x * fE, y: p.y * fE }; });
+      // 처음 찾았을 때도 바로 끝선에 붙여서 그림
+      var qr = refinePaperQuad(ED, ps.width, ps.height, qe, 1), e0s = quadEdgeScore(ED, ps.width, ps.height, qe), e1s = quadEdgeScore(ED, ps.width, ps.height, qr);
+      if (e1s >= e0s * 1.05) { qe = qr; pq.quad = qr.map(function (p) { return { x: p.x / fE, y: p.y / fE }; }); e0s = e1s; }
+      pq.es = e0s;
+    } catch (eE) { pq.es = 30; }
+  }
+  CAM.pTrack = pq && pq.good ? { q: pq.quad, t: Date.now(), es: Math.max(22, pq.es || 30) } : null;
+  return pq;
+}
 async function camLoop(id) {
   var small = document.createElement('canvas'), mid = document.createElement('canvas'), ps = document.createElement('canvas');
+  CAM.pTrack = null; CAM.pN = 0; CAM.ver = null; CAM.verT = 0; CAM.verTry = 0; CAM.firstSeen = 0; CAM.rotI = null; CAM.verCost = 0; CAM.verSh = 0;
   while (CAM.on && CAM.loopId === id) {
-    await sleep(CAM.mode === 'scan' ? (CAM.scanTrack ? 5 : 25) : (CAM.trackQ ? 40 : 90));
+    await sleep(CAM.pTrack ? 5 : 20);
     var v = $('camVideo');
     if (!v.videoWidth || CAM.shooting) continue;
     var R = videoRect();
     var ov = $('camOverlay'); if (ov.width !== R.cw || ov.height !== R.ch) { ov.width = R.cw; ov.height = R.ch; }
     var g = ov.getContext('2d');
-    // ── 한도견본 스캔 : 바탕과 다른 네모를 찾음
+    var tS = performance.now();
+    // ── 자재 테두리는 두 화면 모두 매번 (실시간)
+    var pq = paperTrack(v, R, ps);
+    // ── 한도견본 스캔
     if (CAM.mode === 'scan') {
-      var pq = null, tS = performance.now();
-      // ① 바로 전 화면의 테두리에서 이어 따라가기 (아주 빠름) — 40번에 한 번은 처음부터 다시 찾아 어긋남 방지
-      CAM.scanN = (CAM.scanN || 0) + 1;
-      if (CAM.scanTrack && Date.now() - CAM.scanTrack.t < 600 && CAM.scanN % 40) {
-        try {
-          var fT = 400 / Math.max(R.vw, R.vh);
-          ps.width = Math.round(R.vw * fT); ps.height = Math.round(R.vh * fT);
-          ps.getContext('2d').drawImage(v, 0, 0, ps.width, ps.height);
-          var TD = pixels(ps), q0 = CAM.scanTrack.q.map(function (p) { return { x: p.x * fT, y: p.y * fT }; });
-          var q1 = refinePaperQuad(TD, ps.width, ps.height, q0, 1), es = quadEdgeScore(TD, ps.width, ps.height, q1);
-          if (es >= 22 && es >= CAM.scanTrack.es * 0.75) {
-            var inside = q1.every(function (p) { return p.x > 2 && p.y > 2 && p.x < ps.width - 3 && p.y < ps.height - 3; });
-            pq = { quad: q1.map(function (p) { return { x: p.x / fT, y: p.y / fT }; }), good: inside, touch: inside ? 0 : 1, glare: 0, es: es };
-          }
-        } catch (eT) { pq = null; }
-      }
-      // ② 처음부터 찾기
-      if (!pq) {
-        try { pq = paperInFrame(v, R, ps); } catch (e0) { }
-        if (pq && pq.good) try {
-          var fE = 400 / Math.max(R.vw, R.vh); ps.width = Math.round(R.vw * fE); ps.height = Math.round(R.vh * fE);
-          ps.getContext('2d').drawImage(v, 0, 0, ps.width, ps.height);
-          pq.es = quadEdgeScore(pixels(ps), ps.width, ps.height, pq.quad.map(function (p) { return { x: p.x * fE, y: p.y * fE }; }));
-        } catch (eE) { pq.es = 30; }
-      }
-      CAM.scanTrack = pq && pq.good ? { q: pq.quad, t: Date.now(), es: Math.max(22, pq.es || 30) } : null;
       CAM.loopMs = performance.now() - tS;
       if (!CAM.on || CAM.loopId !== id) break;
       g.clearRect(0, 0, ov.width, ov.height);
-      if (pq && pq.good) {
+      if (pq && !pq.touch) {
         CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
         drawQuad(g, R, pq.quad, '#2ee66b');
-        var go = trackStable(pq.quad, AUTO_SCAN_N);
+        var go = trackStable(pq.quad, pq.good ? AUTO_SCAN_N : AUTO_N);
         if (pq.glare > 0.08) setCamStatus('✔ 테두리 찾음 · 빛 반사가 보이면 각도를 조금 바꿔 주세요', 'ok');
         else setCamStatus(CAM.auto ? '✔ 테두리 찾음 — 가만히 계시면 자동 촬영' : '✔ 테두리를 찾았습니다 — 촬영하세요', 'ok');
-        if (go) { camShoot(true); }
-      } else if (pq && !pq.touch) {
-        // 확실하지는 않지만 네모 모양 (노란색) — 조금 더 오래 가만히 있으면 자동 촬영 (찍은 뒤 테두리 확인 화면에서 고칠 수 있음)
-        CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
-        drawQuad(g, R, pq.quad, '#2ee66b');
-        var goY = trackStable(pq.quad, AUTO_N);
-        setCamStatus(CAM.auto ? '✔ 테두리 찾음 — 가만히 계시면 자동 촬영' : '✔ 테두리를 찾았습니다 — 촬영하세요', 'ok');
-        if (goY) camShoot(true);
+        if (go) camShoot(true);
       } else if (pq) {
         CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
         trackStable(null);
@@ -2068,80 +2152,98 @@ async function camLoop(id) {
       }
       continue;
     }
+    // ── 검사 촬영 : 테두리는 매번 그리고, 견본과 같은 자재인지는 0.25초마다 확인 (화면이 멈추지 않게)
     if (!CAM.sampleSmall) { g.clearRect(0, 0, ov.width, ov.height); continue; }
-    var t0 = Date.now();
-    var f2 = 900 / Math.max(R.vw, R.vh);
-    mid.width = Math.round(R.vw * f2); mid.height = Math.round(R.vh * f2);
-    mid.getContext('2d').drawImage(v, 0, 0, mid.width, mid.height);
-    var MP = pixels(mid), SM = CAM.sampleMid, found = null, disp = null;
-    // 견본과 같은 자재인지 확인하면서 네 모서리 맞추기 (q0 : 중간 크기 그림 좌표의 처음 위치)
-    var verifyAt = function (q0, fromLv) {
-      try {
-        var rf = refineQuad(MP, mid.width, mid.height, q0, SM.d, SM.w, SM.h, fromLv, 2);
-        if (rf.used < 6) return null;
-        var gw = 160, gh = Math.max(8, Math.round(SM.h * gw / SM.w));
-        if (!CAM.gaSmall || CAM.gaSmall.w !== gw) CAM.gaSmall = { w: gw, g: grayFit(SM.d, SM.w, SM.h, gw, gh) };
-        var Hs = solveHomography(cornersOf(gw, gh), rf.quad);
-        var gb = warpGrayH(grayDown(MP, mid.width, mid.height, 1), Hs, gw, gh);
-        return globalNcc(CAM.gaSmall.g, gb, gw, gh) >= 0.6 ? rf.quad : null;
-      } catch (e) { return null; }
-    };
-    var qm = null, pq2 = null;
-    // ① 바로 전 화면에서 찾았으면 그 자리에서 이어서 따라가기 (빠름)
-    if (CAM.trackQ && Date.now() - CAM.trackQ.t < 900) qm = verifyAt(CAM.trackQ.q.map(function (p) { return { x: p.x * f2, y: p.y * f2 }; }), 1);
-    // ② 자재 테두리(바탕과 다른 네모)부터 찾아서 그 위치에서 맞춰 보기
-    if (!qm) {
-      try { pq2 = paperInFrame(v, R, ps); } catch (e3) { pq2 = null; }
-      if (pq2 && pq2.score >= 0.75) {
-        // 자재를 옆으로(90°·270°)나 거꾸로(180°) 놓아도 찾도록 네 방향 모두 맞춰 봄
-        var pm = pq2.quad.map(function (p) { return { x: p.x * f2, y: p.y * f2 }; });
-        [0, 1, 3, 2].some(function (sh) { qm = verifyAt([0, 1, 2, 3].map(function (i) { return pm[(i + sh) % 4]; }), 0); return !!qm; });
-      }
+    var nowT = Date.now();
+    if (pq && pq.good && !CAM.firstSeen) CAM.firstSeen = nowT;
+    if (!pq) CAM.firstSeen = 0;
+    var useW = vwStart();
+    if (useW && VW.sample !== CAM.sampleMid && CAM.sampleMid && !VW.busy) {
+      // 견본 그림을 보조 작업자에게 한 번 보내 둠
+      var sm = CAM.sampleMid, ss = CAM.sampleSmall;
+      vwPost({ cmd: 'sample', mid: { d: sm.d.slice(), w: sm.w, h: sm.h }, small: { d: ss.d.slice(), w: ss.w, h: ss.h } }, null, function () { });
+      VW.sample = CAM.sampleMid;
     }
-    // ③ 그래도 못 찾으면 견본 무늬로 화면 전체 찾기
-    if (!qm) {
-      try {
-        var f = 420 / Math.max(R.vw, R.vh);
+    var canAsk = useW ? (!VW.busy && VW.sample === CAM.sampleMid) : true;
+    if (canAsk && nowT - CAM.verTry >= (useW ? 60 : Math.max(250, (CAM.verCost || 0) * 3))) {
+      CAM.verTry = nowT; var tV = performance.now();
+      var f2 = 900 / Math.max(R.vw, R.vh);
+      mid.width = Math.round(R.vw * f2); mid.height = Math.round(R.vh * f2);
+      mid.getContext('2d').drawImage(v, 0, 0, mid.width, mid.height);
+      var MP = pixels(mid), tries = [], smallMsg = null;
+      // ① 바로 전에 확인한 자리에서 이어서 (가는 맞춤만 → 빠름)
+      if (CAM.ver && nowT - CAM.verT < 1500) tries.push({ q: CAM.ver.map(function (p) { return { x: p.x * f2, y: p.y * f2 }; }), lv: 2, sh: CAM.verSh || 0 });
+      // ② 지금 잡힌 테두리에서 : 지난번 맞은 방향 → 다른 방향 하나씩 (0°·90°·180°·270°)
+      if (pq && (pq.score === undefined || pq.score >= 0.75)) {
+        var pm = pq.quad.map(function (p) { return { x: p.x * f2, y: p.y * f2 }; });
+        var rot = function (sh) { return [0, 1, 2, 3].map(function (i) { return pm[(i + sh) % 4]; }); };
+        var s0 = CAM.verSh || 0; tries.push({ q: rot(s0), lv: 2, sh: s0 });
+        CAM.rotI = ((CAM.rotI || 0) + 1) % 4; var s1 = [0, 1, 3, 2][CAM.rotI]; if (s1 !== s0) tries.push({ q: rot(s1), lv: 2, sh: s1 });
+        if (nowT - (CAM.wideT || 0) > 1200) { CAM.wideT = nowT; tries.push({ q: rot(s0), lv: 0, sh: s0 }); }   // 가끔 넓게 맞춰 보기
+      }
+      // ③ 테두리를 못 잡으면 견본 무늬로 화면 전체 찾기 (0.6초마다)
+      if (!pq && !(CAM.ver && nowT - CAM.verT < 1500) && nowT - (CAM.coarseT || 0) > 600) {
+        CAM.coarseT = nowT;
+        var f = 360 / Math.max(R.vw, R.vh);
         small.width = Math.round(R.vw * f); small.height = Math.round(R.vh * f);
         small.getContext('2d').drawImage(v, 0, 0, small.width, small.height);
-        var c = coarseQuad(pixels(small), small.width, small.height, CAM.sampleSmall.d, CAM.sampleSmall.w, CAM.sampleSmall.h, true);
-        if (c && c.score >= 0.55) qm = verifyAt(c.quad.map(function (p) { return { x: p.x * f2 / f, y: p.y * f2 / f }; }), 0);
-      } catch (e) { }
+        smallMsg = { d: pixels(small), w: small.width, h: small.height, f: f };
+      }
+      if (tries.length || smallMsg) {
+        var applyRes = (function (f2c, tAsk) {
+          return function (r) {
+            var res = r && r.res ? r.res : r;
+            if (res && res.quad) { CAM.ver = res.quad.map(function (p) { return { x: p.x / f2c, y: p.y / f2c }; }); CAM.verT = tAsk; CAM.verSh = res.sh || 0; }
+            if (r && r.cost != null) CAM.verCost = r.cost;
+          };
+        })(f2, nowT);
+        if (useW) {
+          var msgW = { cmd: 'verify', mp: { d: MP, w: mid.width, h: mid.height }, tries: tries, f2: f2 }, tr = [MP.buffer];
+          if (smallMsg) { msgW.small = smallMsg; tr.push(smallMsg.d.buffer); }
+          vwPost(msgW, tr, applyRes);
+        } else {
+          // 보조 작업자를 못 쓰는 휴대폰 : 화면 쪽에서 직접 (조금 끊길 수 있음)
+          var SMx = CAM.sampleMid, gw0 = 160, gh0 = Math.max(8, Math.round(SMx.h * gw0 / SMx.w));
+          if (!CAM.gaSmall || CAM.gaSmall.w !== gw0) CAM.gaSmall = { w: gw0, g: grayFit(SMx.d, SMx.w, SMx.h, gw0, gh0) };
+          if (smallMsg) { var cq0 = coarseCore_(smallMsg.d, smallMsg.w, smallMsg.h, CAM.sampleSmall, smallMsg.f, f2); if (cq0) tries.push({ q: cq0, lv: 0, sh: 0 }); }
+          applyRes(verifyCore_(MP, mid.width, mid.height, SMx, CAM.gaSmall.g, tries));
+          CAM.verCost = performance.now() - tV;
+        }
+      }
     }
-    if (qm) {
-      // 화면에 그리는 네모는 실제 자재 끝선에 붙이기 (더 잘 붙을 때만)
-      var dq = qm;
-      try { var sq2 = refinePaperQuad(MP, mid.width, mid.height, qm, 1); if (quadEdgeScore(MP, mid.width, mid.height, sq2) >= quadEdgeScore(MP, mid.width, mid.height, qm) * 1.05) dq = sq2; } catch (e4) { }
-      var toV = function (q) { return q.map(function (p) { return { x: p.x / f2, y: p.y / f2 }; }); };
-      found = { quad: toV(qm), score: 1, t: Date.now(), vw: R.vw, vh: R.vh };
-      disp = toV(dq);
-      CAM.trackQ = { q: found.quad, t: Date.now() };
-    } else CAM.trackQ = null;
-    CAM.loopMs = Date.now() - t0;
+    CAM.loopMs = performance.now() - tS;
     if (!CAM.on || CAM.loopId !== id) break;
     g.clearRect(0, 0, ov.width, ov.height);
-    if (found) {
-      CAM.live = found;
-      drawQuad(g, R, disp || found.quad, '#2ee66b');
-      var go2 = trackStable(found.quad);
-      setCamStatus(CAM.auto ? '✔ 견본과 같은 자재 — 가만히 계시면 자동 촬영' : '✔ 모서리를 자동으로 맞췄습니다 — 촬영하세요', 'ok');
+    var verified = CAM.ver && nowT - CAM.verT < 1200;
+    var showQ = pq && !pq.touch ? pq.quad : (verified ? CAM.ver : null);
+    // 잡힌 테두리가 견본 자리와 많이 다르면(상자 전체를 잡은 경우 등) 견본 자리를 그림
+    if (verified && showQ !== CAM.ver) {
+      var dg = Math.hypot(CAM.ver[2].x - CAM.ver[0].x, CAM.ver[2].y - CAM.ver[0].y) || 1, far = false;
+      for (var qi = 0; qi < 4 && !far; qi++) far = CAM.ver.every(function (p) { return Math.hypot(p.x - showQ[qi].x, p.y - showQ[qi].y) > dg * 0.08; });
+      if (far) showQ = CAM.ver;
+    }
+    if (showQ) drawQuad(g, R, showQ, '#2ee66b');
+    if (verified) {
+      // 자동 촬영 힌트는 견본과 맞춘 네 모서리 (방향까지 맞음)
+      CAM.live = { quad: CAM.ver, score: 1, t: CAM.verT, vw: R.vw, vh: R.vh };
+      var go2 = trackStable(showQ);
+      setCamStatus(CAM.auto ? '✔ 견본과 같은 자재 — 가만히 계시면 자동 촬영' : '✔ 견본과 같은 자재 — 촬영하세요', 'ok');
       if (go2) camShoot(true);
+    } else if (pq) {
+      trackStable(null);
+      CAM.live = { quad: pq.quad, t: nowT, paper: true };
+      if (pq.touch) setCamStatus('자재가 화면 끝에 닿았습니다 — 조금 멀리서 비춰 주세요', '');
+      else if (CAM.firstSeen && nowT - CAM.firstSeen < 1500) setCamStatus('테두리 찾음 — 견본과 같은 자재인지 확인 중…', '');
+      else setCamStatus('테두리 찾음 — 견본과 다를 수 있습니다 (셔터를 눌러 비교)', '');
     } else {
       trackStable(null);
-      // 견본과 맞는 곳은 못 찾았지만 자재 테두리는 보이는 경우 : 초록 네모는 보여 주되 자동 촬영은 안 함
-      if (pq2 && pq2.good) {
-        CAM.live = { quad: pq2.quad, t: Date.now(), paper: true };
-        drawQuad(g, R, pq2.quad, '#2ee66b');
-        setCamStatus('테두리 찾음 — 견본과 다를 수 있습니다 (셔터를 눌러 비교)', '');
-      } else {
-        // 안내 틀 (견본 모양)
-        var ratio = CAM.sampleSmall.ratio, bw = R.cw * 0.86, bh = bw / ratio;
-        if (bh > R.ch * 0.62) { bh = R.ch * 0.62; bw = bh * ratio; }
-        var x0 = (R.cw - bw) / 2, y0 = (R.ch - bh) / 2 - 20;
-        g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.9)';
-        g.strokeRect(x0, y0, bw, bh); g.setLineDash([]);
-        setCamStatus('자재 전체가 틀 안에 들어오게 비춰 주세요', '');
-      }
+      // 안내 틀 (견본 모양)
+      var ratio = CAM.sampleSmall.ratio, bw = R.cw * 0.86, bh = bw / ratio;
+      if (bh > R.ch * 0.62) { bh = R.ch * 0.62; bw = bh * ratio; }
+      var x0 = (R.cw - bw) / 2, y0 = (R.ch - bh) / 2 - 20;
+      g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.9)';
+      g.strokeRect(x0, y0, bw, bh); g.setLineDash([]);
+      setCamStatus('자재 전체가 틀 안에 들어오게 비춰 주세요', '');
     }
   }
 }
@@ -2736,24 +2838,40 @@ function logDetail(i) {
 function closeModal() { $('modal').style.display = 'none'; }
 
 /* ======================= 관리자 ======================= */
-function openAdmin() {
+async function openAdmin() {
   if (S.token) { renderAdmin(); show('pg-admin'); return; }
+  // 이 휴대폰에서 로그인한 적이 있으면 비밀번호 없이 바로 들어가기 (30일 유지)
+  var saved = store('pm_adm');
+  if (saved) {
+    busy(true, '관리자 확인 중…');
+    try { adminEnter(await run('adminResume', saved)); return; }
+    catch (e) { store('pm_adm', ''); if (!/로그인/.test(errText(e))) toast(errText(e), 3500); }
+    finally { busy(false); }
+  }
   $('admPw').value = ''; show('pg-login');
+}
+function adminEnter(r) {
+  S.token = r.token; S.admSamples = r.samples || [];
+  store('pm_adm', r.token);
+  $('setMail').value = r.mail || ''; $('setFactory').value = r.factory || '';
+  monthOptions('repMonth'); msg('repMsg');
+  renderAdmin();
+  S.history = ['pg-home'];
+  show('pg-admin', true);
 }
 async function adminLogin() {
   var pw = $('admPw').value.trim();
   if (!pw) { toast('비밀번호를 입력해 주세요.'); return; }
   busy(true, '확인 중…');
-  try {
-    var r = await run('adminLogin', pw);
-    S.token = r.token; S.admSamples = r.samples || [];
-    $('setMail').value = r.mail || ''; $('setFactory').value = r.factory || '';
-    monthOptions('repMonth'); msg('repMsg');
-    renderAdmin();
-    S.history = ['pg-home'];
-    show('pg-admin', true);
-  } catch (e) { toast(errText(e)); }
+  try { adminEnter(await run('adminLogin', pw)); }
+  catch (e) { toast(errText(e)); }
   finally { busy(false); }
+}
+function adminLogout() {
+  var t = S.token; S.token = null; store('pm_adm', '');
+  if (t) run('adminLogout', t).catch(function () { });
+  toast('관리자에서 나왔습니다. 다음에는 비밀번호를 다시 넣어야 합니다.', 2600);
+  goHome();
 }
 /* ---------- 한도견본 삭제 ---------- */
 function askDeleteSample() {
@@ -2781,7 +2899,7 @@ async function doDeleteSample() {
 }
 function adminFail(e) {
   var t = errText(e); toast(t, 3500);
-  if (/로그인/.test(t)) { S.token = null; S.history = []; show('pg-login', true); }
+  if (/로그인/.test(t)) { S.token = null; store('pm_adm', ''); S.history = []; show('pg-login', true); }
 }
 function renderAdmin() {
   $('admTabs').innerHTML = ['전체'].concat(TYPES).concat(['미사용', '사진 없음']).map(function (t) {
