@@ -1865,25 +1865,20 @@ async function scanShot(img, hint) {
       var t = toCanvas(c, 420), r = detectPaper(pixels(t), t.width, t.height);
       if (r && r.score >= 0.8 && r.touch < 2) { var kt = c.width / t.width; q = r.quad.map(function (p) { return { x: clampi(p.x * kt, 0, c.width), y: clampi(p.y * kt, 0, c.height) }; }); }
     }
-    openSampleCorner(c, q);
-    // 화면이 뜬 뒤 뒤에서 네 변을 정밀하게 맞춰 동그라미를 옮김 (사용자가 아직 손대지 않았을 때만)
-    if (q) setTimeout(function () {
-      try {
-        if (!S.corner || S.corner.img !== c) return;
-        var b = toCanvas(c, 1200), kb = b.width / c.width, BD = pixels(b);
-        var qb = q.map(function (p) { return { x: p.x * kb, y: p.y * kb }; });
-        var q1 = refinePaperQuad(BD, b.width, b.height, qb, 2);
-        var better = quadEdgeScore(BD, b.width, b.height, q1) >= quadEdgeScore(BD, b.width, b.height, qb) * 1.05;
-        var untouched = S.corner.pts.every(function (p, i) { return Math.abs(p.x - S.corner.init[i].x) < 0.5 && Math.abs(p.y - S.corner.init[i].y) < 0.5; });
-        if (better && untouched && S.corner.drag < 0) {
-          var nq = q1.map(function (p) { return { x: clampi(p.x / kb, 0, c.width), y: clampi(p.y / kb, 0, c.height) }; });
-          S.corner.pts = nq.map(function (p) { return { x: p.x, y: p.y }; });
-          S.corner.init = nq.map(function (p) { return { x: p.x, y: p.y }; });
-          drawCorner();
-        }
-        if (glareFrac(BD, b.width, b.height, better ? q1 : qb) > 0.08) toast('⚠ 사진에 빛 반사(하얗게 날아간 곳)가 있습니다.\n각도를 바꿔 다시 찍는 것을 권합니다.', 5000);
-      } catch (e2) { }
-    }, 80);
+    if (!q) { openSampleCorner(c, null); return; }   // 못 찾았을 때만 손으로 맞추기
+    // vFlat 방식 : 찾은 테두리로 바로 반듯하게 펴서 자르기 (확인 화면 없이)
+    busy(true, '견본 크기에 맞춰 반듯하게 펴는 중…'); await sleep(20);
+    try {
+      var b = toCanvas(c, 1200), kb = b.width / c.width, BD = pixels(b);
+      var qb = q.map(function (p) { return { x: p.x * kb, y: p.y * kb }; });
+      var q1 = refinePaperQuad(BD, b.width, b.height, qb, 2);
+      if (quadEdgeScore(BD, b.width, b.height, q1) >= quadEdgeScore(BD, b.width, b.height, qb) * 1.05)
+        q = q1.map(function (p) { return { x: clampi(p.x / kb, 0, c.width), y: clampi(p.y / kb, 0, c.height) }; });
+      var glare = glareFrac(BD, b.width, b.height, q.map(function (p) { return { x: p.x * kb, y: p.y * kb }; }));
+    } catch (e2) { }
+    cropSampleTo(c, q);
+    busy(false);
+    toast('✔ 견본 크기에 맞춰 자동으로 잘랐습니다.' + (glare > 0.08 ? '\n⚠ 빛 반사가 있어 다시 찍는 것을 권합니다.' : '\n테두리가 다르면 [견본 테두리 다시 맞추기]') + '\n[저장]을 눌러야 반영됩니다.', 3500);
   } catch (e) { busy(false); toast(errText(e), 4000); }
 }
 /* ---------- 카카오톡 등 앱 안 브라우저 : 카메라가 막혀 있으므로 크롬으로 열기 ---------- */
@@ -2785,7 +2780,7 @@ function renderAdmin() {
 }
 function openSampleForm(id) {
   var s = id ? S.admSamples.filter(function (x) { return x.id === id; })[0] : null;
-  S.smEdit = s || null; S.smPhoto = null;
+  S.smEdit = s || null; S.smPhoto = null; S.smOrig = null;
   $('smTitle').textContent = s ? '한도견본 수정 (' + s.id + ')' : '새 한도견본 등록';
   var names = {}; S.admSamples.forEach(function (x) { names[x.product] = 1; });
   $('prodNames').innerHTML = Object.keys(names).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
@@ -2816,16 +2811,28 @@ function openSampleCorner(c, q, note) {
     (note ? note : found ? '✔ <b>테두리를 자동으로 찾았습니다.</b> 노란 선이 견본 자재 가장자리와 맞으면 [이대로 적용]을 누르세요. 어긋난 곳만 동그라미를 끌어 맞추면 됩니다.'
       : '테두리를 자동으로 찾지 못했습니다. 노란 동그라미 4개를 <b>견본 자재의 네 모서리</b>에 맞춰 주세요. (1 왼쪽 위 → 2 오른쪽 위 → 3 오른쪽 아래 → 4 왼쪽 아래)') + ' 손가락을 대면 확대경이 나옵니다.', 'pg-sample',
     function (qq) {
-      var dims = quadSize(qq, 2400);   // 견본은 크고 선명하게 저장
-      var out = dataToCanvas(warpQuadData(pixels(c), c.width, c.height, qq, dims.w, dims.h), dims.w, dims.h);
-      S.smPhoto = out.toDataURL('image/jpeg', 0.95);
+      cropSampleTo(c, qq);
       S.corner = null;
       show('pg-sample', true);
-      showSmPhoto();
       toast('반듯하게 펴서 잘랐습니다. [저장]을 눌러야 반영됩니다.', 3000);
     });
 }
+/* 원본 사진 c 를 네 모서리 qq 에 맞춰 반듯하게 펴서 견본 사진으로 (원본·테두리는 다시 맞추기용으로 기억) */
+function cropSampleTo(c, qq) {
+  // 견본은 크고 선명하게 저장 (단, 찍힌 크기보다 키우지는 않음 — 키워도 선명해지지 않음)
+  var side = 0; for (var i = 0; i < 4; i++) side = Math.max(side, Math.hypot(qq[(i + 1) % 4].x - qq[i].x, qq[(i + 1) % 4].y - qq[i].y));
+  var dims = quadSize(qq, Math.round(clampi(side, 900, 2400)));
+  var out = dataToCanvas(warpQuadData(pixels(c), c.width, c.height, qq, dims.w, dims.h), dims.w, dims.h);
+  S.smPhoto = out.toDataURL('image/jpeg', 0.95);
+  S.smOrig = { c: c, q: qq.map(function (p) { return { x: p.x, y: p.y }; }), photo: S.smPhoto };
+  showSmPhoto();
+  setTimeout(function () { try { $('smPhoto').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { } }, 60);   // 잘린 사진이 바로 보이게
+}
 async function cropSamplePhoto() {
+  if (S.smOrig && S.smOrig.photo === S.smPhoto) {
+    openSampleCorner(S.smOrig.c, S.smOrig.q, '✔ <b>자동으로 찾은 테두리입니다.</b> 어긋난 곳만 동그라미를 끌어 맞춘 뒤 [이대로 적용]을 누르세요.');
+    return;
+  }
   try {
     var src = S.smPhoto || (S.smEdit && S.smEdit.photoId ? await loadImg(S.smEdit.photoId) : '');
     if (!src) { toast('먼저 견본 사진을 찍거나 골라 주세요.'); return; }
