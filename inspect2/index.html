@@ -231,7 +231,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     </div>
     <div class="queueBox"></div>
     <div id="homeMsg"></div>
-    <div class="hint" style="text-align:center;margin-top:8px;opacity:.7">앱 버전 12.14-17</div>
+    <div class="hint" style="text-align:center;margin-top:8px;opacity:.7">앱 버전 <span id="appVer"></span></div>
   </section>
 
   <!-- ===== ② 제품명 선택 ===== -->
@@ -1420,6 +1420,7 @@ function show(id, noHistory) {
   document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (id === 'pg-home') renderTypeGrid();
   if (id === 'pg-prod' && S.type) renderProducts();
+  if (id === 'pg-prod' || id === 'pg-sample') setTimeout(warmCam, 300);
   window.scrollTo(0, 0);
 }
 function goBack() {
@@ -1430,7 +1431,7 @@ function goBack() {
   if (prev === 'pg-admin' && !S.token) prev = 'pg-home';
   show(prev, true);
 }
-function goHome() { S.history = []; show('pg-home', true); }
+function goHome() { S.history = []; show('pg-home', true); setTimeout(tryReload, 500); }
 
 /* ---------- 휴대폰 뒤로 버튼 : 앱이 꺼지지 않고 한 단계 전 화면으로 ---------- */
 var NAV = { depth: 0, exiting: false, inBack: false, push: null };
@@ -1648,7 +1649,33 @@ async function thumbInto(elId, photoId) {
 }
 
 /* ======================= 시작 ======================= */
+/* 새 버전 자동 적용 (설치용 앱) : 앱을 다시 열 때 새 버전이 있으면 처음 화면에서 바로 새로 고침 */
+function verWatch() {
+  if (window.google && google.script && google.script.run) return;   // 구글 주소는 열 때마다 새 버전
+  var hiddenAt = 0;
+  var check = function () {
+    fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = /var APP_VER = '([^']+)'/.exec(t);
+      if (m && m[1] !== APP_VER) S.newVer = m[1], tryReload();
+    }).catch(function () { });
+  };
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 20000) check();
+  });
+  setTimeout(check, 4000);
+}
+function tryReload() {
+  if (!S.newVer) return;
+  var cur = document.querySelector('.page.on');
+  if (cur && cur.id === 'pg-home' && !CAM.on && $('busy').style.display !== 'flex' && !(S.queue && S.queue.length && sending)) {
+    toast('새 버전(' + S.newVer + ')으로 바꾸는 중…', 1500);
+    setTimeout(function () { location.reload(); }, 600);
+  }
+}
 async function init() {
+  $('appVer').textContent = APP_VER;
+  verWatch();
   CAM.auto = store('pm_auto') !== '0';
   (function () { var sv = store('pm_sens'); var old = { '낮게': '10%', '중간': '50%', '높게': '70%', '아주 높게': '90%' }; if (old[sv]) sv = old[sv]; if (['10%', '30%', '50%', '70%', '90%'].indexOf(sv) >= 0) $('sens').value = sv; })();
   $('inspector').value = store('pm_inspector');
@@ -1725,6 +1752,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
+var APP_VER = '12.14-18';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -1760,6 +1788,21 @@ function prepPhoto() {
     CAM.ic.getPhotoCapabilities().then(function (pc) { if (pc && pc.imageWidth && pc.imageWidth.max) CAM.photoW = pc.imageWidth.max; }).catch(function () { });
   } catch (e) { }
 }
+/* 카메라 미리 켜 두기 : 촬영 버튼을 누르기 전(제품 목록·견본 등록 화면)에 카메라를 준비해 두어 누르자마자 테두리가 나오게 */
+async function warmCam() {
+  if (CAM.track && CAM.track.readyState === 'live') return;
+  if (store('pm_camok') !== '1' || CAM.warming) return;   // 카메라를 한 번 허용한 뒤부터 (허용 창이 갑자기 뜨지 않게)
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  CAM.warming = true;
+  try {
+    var stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 4096 }, height: { ideal: 3072 } } });
+    if (CAM.track && CAM.track.readyState === 'live') { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+    CAM.stream = stream; CAM.track = stream.getVideoTracks()[0];
+    $('camVideo').srcObject = stream;
+    $('camVideo').play().catch(function () { });
+    prepPhoto();
+  } catch (e) { } finally { CAM.warming = false; }
+}
 async function startCam(statusText) {
   clearTimeout(CAM.idleTimer);
   CAM.stableN = 0; CAM.prevQ = null; CAM.shooting = false; autoBtn(); setArm(0);
@@ -1773,7 +1816,7 @@ async function startCam(statusText) {
     }
     var v = $('camVideo');
     await v.play().catch(function () { });
-    CAM.on = true;
+    CAM.on = true; store('pm_camok', '1');
     try {
       var cap = CAM.track.getCapabilities ? CAM.track.getCapabilities() : {};
       if (cap.focusMode && cap.focusMode.indexOf('continuous') >= 0) CAM.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () { });
@@ -2179,8 +2222,13 @@ async function camLoop(id) {
         setCamStatus('견본이 화면 끝에 닿았습니다 — 조금 멀리서 찍어 주세요', '');
       } else {
         trackStable(null);
-        setCamStatus('견본 전체가 보이게 조금 멀리서 비춰 주세요 (바탕은 어두운 색)', '');
+        // 안내 틀 : 이 안에 견본이 들어오게
+        var gw2 = R.cw * 0.84, gh2 = Math.min(R.ch * 0.6, gw2 * 0.68), gx = (R.cw - gw2) / 2, gy = (R.ch - gh2) / 2 - 20;
+        g.setLineDash([12, 8]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeRect(gx, gy, gw2, gh2); g.setLineDash([]);
+        if (!CAM.noFindT) CAM.noFindT = Date.now();
+        setCamStatus(Date.now() - CAM.noFindT > 1500 ? '테두리를 못 찾고 있습니다 — 견본을 어두운 바탕 위에 놓고, 틀 안에 네 모서리가 다 보이게 해 주세요' : '견본 전체가 틀 안에 들어오게 비춰 주세요', '');
       }
+      if (pq) CAM.noFindT = 0;
       continue;
     }
     // ── 검사 촬영 : 테두리는 매번 그리고, 견본과 같은 자재인지는 0.25초마다 확인 (화면이 멈추지 않게)
