@@ -523,6 +523,23 @@ function sensPct(sens) {
 }
 function computeDiffData(A, B, W, H, sens, opt) {
   opt = opt || {};
+  // 견본·입고품 선명도 차이 맞추기 : 견본을 한 번 더 흐리게 한 것 / 그대로 둔 것 두 가지로 비교해 덜 어긋난 쪽 사용
+  // (진짜 다른 곳은 두 가지 모두에 나오고, 선명도 차이로 생긴 가짜 표시는 한쪽에만 나옴)
+  if (opt.sblur == null && opt.sharp == null) {
+    var o1 = {}, o2 = {}, k;
+    for (k in opt) { o1[k] = opt[k]; o2[k] = opt[k]; }
+    o1.sblur = 1; o1.sharp = 0; o2.sblur = 0; o2.sharp = 0;
+    var r1 = computeDiffData1_(A, B, W, H, sens, o1);
+    if (r1.ok && !r1.count) return r1;   // 다른 곳이 없으면 한 번만 계산
+    var r2 = computeDiffData1_(A, B, W, H, sens, o2);
+    if (!r1.ok) return r2.ok ? r2 : r1;
+    if (!r2.ok) return r1;
+    return (r2.count < r1.count || (r2.count === r1.count && r2.rate < r1.rate)) ? r2 : r1;
+  }
+  return computeDiffData1_(A, B, W, H, sens, opt);
+}
+function computeDiffData1_(A, B, W, H, sens, opt) {
+  opt = opt || {};
   var N = W * H, i, c, x, y;
   // 찾는 민감도 : 중간 · 높게 · 아주 높게 (높을수록 작은 차이도 찾음)
   // 민감도 % (10~90) : 높을수록 작은 차이도 찾음. 예전 이름(낮게·중간·높게·아주 높게)도 받음
@@ -542,6 +559,20 @@ function computeDiffData(A, B, W, H, sens, opt) {
   }
   vf = null;
   if (nValid < N * 0.25) return { ok: false, msg: '입고품 사진이 한도견본 영역을 충분히 덮지 못합니다.', validRate: nValid / N };
+  // 빛 반사 : 입고품 사진이 하얗게 날아갔는데 견본은 흰색이 아닌 곳 → 비교에서 빼고 비율만 알려 줌
+  var gmask = new Float32Array(N), nG = 0, bl = 0;
+  for (i = 0; i < N; i++) {
+    if (!valid[i]) continue;
+    var j4 = i * 4, lb0 = 0.299 * B[j4] + 0.587 * B[j4 + 1] + 0.114 * B[j4 + 2];
+    bl += lb0;
+    if (B[j4] >= 248 && B[j4 + 1] >= 248 && B[j4 + 2] >= 248 && 0.299 * A[j4] + 0.587 * A[j4 + 1] + 0.114 * A[j4 + 2] < 225) gmask[i] = 1;
+  }
+  var bright = bl / nValid;
+  boxBlur(gmask, W, H, 3);
+  if (opt.glare !== 0) for (i = 0; i < N; i++) if (valid[i] && gmask[i] > 0.05) { valid[i] = 0; nG++; }
+  var glareRate = nG / nValid;
+  nValid -= nG;
+  gmask = null;
 
   var a = [], b = [];
   for (c = 0; c < 3; c++) {
@@ -577,11 +608,27 @@ function computeDiffData(A, B, W, H, sens, opt) {
   }
   la = lb = null;
 
+  // 선명도 맞추기 : 한쪽이 더 선명하면 선명한 쪽을 같은 정도로 흐리게
+  var xa = 0, xb = 0;
+  if (opt.sharp !== 0) {
+    var gE = function (arr3) {
+      var s2 = 0, n2 = 0, yy, xx, k;
+      for (yy = 2; yy < H - 2; yy += 2) for (xx = 2; xx < W - 2; xx += 2) {
+        k = yy * W + xx; if (!valid[k]) continue;
+        var l0 = arr3[1][k];
+        s2 += Math.abs(arr3[1][k + 1] - l0) + Math.abs(arr3[1][k + W] - l0); n2++;
+      }
+      return n2 ? s2 / n2 : 0;
+    };
+    var sA = gE(a), sB = gE(b), it;
+    for (it = 0; it < 3 && sA > sB * (it ? 1.25 : (opt.sk || 1.08)); it++) { for (c = 0; c < 3; c++) boxBlur(a[c], W, H, 1); xa++; sA = gE(a); }
+    for (it = 0; it < 3 && sB > sA * (opt.sk || 1.25); it++) { for (c = 0; c < 3; c++) boxBlur(b[c], W, H, 1); xb++; sB = gE(b); }
+  }
   // 작은 흐림 + 주변 1칸 허용 비교 (위치가 1~2px 어긋난 것은 무시)
   var d = new Float32Array(N);
   for (c = 0; c < 3; c++) {
     // 휴대폰 사진은 견본보다 조금 흐리므로 견본을 한 번 더 흐리게 맞춤
-    boxBlur(a[c], W, H, 1); if (opt.sblur !== 0) boxBlur(a[c], W, H, 1); boxBlur(b[c], W, H, 1);
+    boxBlur(a[c], W, H, 1); if (opt.sharp === 0 && opt.sblur !== 0) boxBlur(a[c], W, H, 1); boxBlur(b[c], W, H, 1);
     var eA = minMax3(a[c], W, H), eB = minMax3(b[c], W, H);
     // 위치가 2px 정도 어긋나도 괜찮도록 허용 범위를 한 번 더 넓힘 (바코드 같은 가는 줄무늬 오표시 방지)
     if ((opt.env || (fine ? 1 : 2)) >= 2) {   // 아주 높게 : 1px만 허용 (글자 하나·작은 점까지)
@@ -671,8 +718,8 @@ function computeDiffData(A, B, W, H, sens, opt) {
   return {
     ok: true, boxes: list, count: list.length,
     rate: nVB ? Math.round(kept / nVB * 10000) / 100 : 0,
-    validRate: nValid / N, colorDiff: colorTxt, dE: dE,
-    grid: { bs: bs, gw: gw, gh: gh, mask: keepMask }
+    validRate: nValid / N, colorDiff: colorTxt, dE: dE, glareRate: glareRate, bright: bright,
+    sharpFix: xa - xb, grid: { bs: bs, gw: gw, gh: gh, mask: keepMask }
   };
 }
 
@@ -1158,8 +1205,9 @@ function coarseQuad(P, pw, ph, S, W, H, quick, wide) {
     return top;
   };
   var scales = [], f;
-  for (f = 0.3; f <= 1.06; f *= 1.12) scales.push(f);
-  var angles = wide ? [-35, -28, -21, -14, -7, 0, 7, 14, 21, 28, 35, 180] : [-14, -7, 0, 7, 14];
+  for (f = 0.3; f <= (wide ? 1.5 : 1.06); f *= 1.12) scales.push(f);
+  // 넓게 찾기 : 많이 기운 것, 거꾸로(180°), 옆으로 돌린 것(90°·270°)까지
+  var angles = wide ? [-35, -28, -21, -14, -7, 0, 7, 14, 21, 28, 35, 180, 83, 90, 97, -83, -90, -97] : [-14, -7, 0, 7, 14];
   best = search(36, 110, scales, angles, 3, null);
   if (!best) return null;
   if (quick) {   // 카메라 화면용 빠른 찾기 (한 단계만)
@@ -1732,6 +1780,7 @@ function toggleAuto() { CAM.auto = !CAM.auto; store('pm_auto', CAM.auto ? '1' : 
 function autoBtn() { var b = $('camAuto'); if (!b) return; b.textContent = CAM.auto ? '자동 촬영 켬' : '자동 촬영 끔'; b.classList.toggle('on', CAM.auto); }
 function setArm(p) { var b = $('camShutter'); if (b) b.style.setProperty('--p', String(Math.max(0, Math.min(1, p)))); }
 /* 네 모서리가 거의 움직이지 않으면 '가만히 있음' */
+function buzz() { try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { } }
 function trackStable(quad, need) {
   need = need || AUTO_N;
   if (!quad) { CAM.stableN = 0; CAM.prevQ = null; setArm(0); return false; }
@@ -1994,7 +2043,11 @@ async function camLoop(id) {
     // ② 자재 테두리(바탕과 다른 네모)부터 찾아서 그 위치에서 맞춰 보기
     if (!qm) {
       try { pq2 = paperInFrame(v, R, ps); } catch (e3) { pq2 = null; }
-      if (pq2 && pq2.score >= 0.75) qm = verifyAt(pq2.quad.map(function (p) { return { x: p.x * f2, y: p.y * f2 }; }), 0);
+      if (pq2 && pq2.score >= 0.75) {
+        // 자재를 옆으로(90°·270°)나 거꾸로(180°) 놓아도 찾도록 네 방향 모두 맞춰 봄
+        var pm = pq2.quad.map(function (p) { return { x: p.x * f2, y: p.y * f2 }; });
+        [0, 1, 3, 2].some(function (sh) { qm = verifyAt([0, 1, 2, 3].map(function (i) { return pm[(i + sh) % 4]; }), 0); return !!qm; });
+      }
     }
     // ③ 그래도 못 찾으면 견본 무늬로 화면 전체 찾기
     if (!qm) {
@@ -2046,6 +2099,7 @@ async function camLoop(id) {
 async function camShoot(auto) {
   if (!CAM.on || CAM.shooting) return;
   CAM.shooting = true; setArm(0);
+  if (auto) buzz();   // 자동 촬영 때 휴대폰 진동으로 알림
   var v = $('camVideo');
   if (!v.videoWidth) { CAM.shooting = false; return; }
   $('camFlash').style.opacity = '1'; setTimeout(function () { $('camFlash').style.opacity = '0'; }, 120);
@@ -2266,6 +2320,17 @@ function rerunDiff(noDraw) {
     else m = '<div class="msg ok">✔ 한도견본과 다른 곳을 찾지 못했습니다.</div>';
     var sh = c.sharp || (c.sharp = sharpness(c.B, c.W, c.H) / Math.max(1e-6, sharpness(c.A, c.W, c.H)));
     if (sh < 0.4) m = '<div class="msg warn">⚠ 사진이 <b>흐립니다</b>(선명도 ' + Math.round(sh * 100) + '%) — 초점을 맞춰 📷 다시 찍어 주세요.</div>' + m;
+    // 어두운 사진 · 빛 반사 안내
+    if (r.bright != null && r.bright < 70) m = '<div class="msg warn">⚠ 사진이 <b>어둡습니다</b> — 차이가 잘못 표시될 수 있습니다. 밝은 곳에서 찍거나 🔦 조명을 켜고 📷 다시 찍어 주세요.</div>' + m;
+    if (r.glareRate > 0.01) m = '<div class="msg warn">⚠ <b>빛 반사</b>로 하얗게 날아간 부분(' + Math.round(r.glareRate * 100) + '%)은 비교에서 뺐습니다.' + (r.glareRate > 0.05 ? ' 반사가 넓으니 각도를 바꿔 📷 다시 찍는 것을 권합니다.' : '') + '</div>' + m;
+    // 차이 위치 목록 (번호 · 대략 위치)
+    if (r.count && r.count < 12) {
+      var pos = function (b) {
+        var cx = (b.x + b.w / 2) / c.W, cy = (b.y + b.h / 2) / c.H;
+        return (cy < 0.33 ? '위' : cy > 0.67 ? '아래' : '가운데') + ' ' + (cx < 0.33 ? '왼쪽' : cx > 0.67 ? '오른쪽' : '가운데');
+      };
+      m += '<div class="hint" style="margin:-2px 0 4px">' + r.boxes.slice(0, 8).map(function (b, k) { return '<b>' + (k + 1) + '</b> ' + pos(b).replace('가운데 가운데', '한가운데'); }).join(' · ') + ' — 그림을 누르면 크게 보입니다</div>';
+    }
 
   }
   $('resultSum').innerHTML = sum;
@@ -2503,7 +2568,9 @@ async function saveInspect() {
   };
   // 기다리지 않고 바로 처음 화면으로 — 저장은 뒤에서 진행
   var key = 'q' + Date.now();
-  var item = { d: d, photos: [S.photo], type: S.sel.type, product: S.sel.product, sampleId: S.sel.id };
+  // 전송번호 : 인터넷이 느려 다시 보내도 서버가 같은 검사를 두 번 기록하지 않게 함
+  d.txId = key + '-' + Math.random().toString(36).slice(2, 10);
+  var item = { d: d, photos: [S.photo], type: S.sel.type, product: S.sel.product, sampleId: S.sel.id, t: Date.now() };
   S.queue.push({ key: key, item: item });
   IDB.put('queue', key, item);
   S.done[S.sel.id] = { result: S.final, time: nowHM(), id: '' };
@@ -2523,12 +2590,14 @@ async function sendQueue() {
   try {
     while (S.queue.length) {
       var q = S.queue[0];
+      if (!q.item.d.txId) q.item.d.txId = q.key;   // 예전에 쌓인 것도 전송번호 붙이기
       try {
+        renderQueue();
         var res = await run('saveInspection', q.item.d, q.item.photos);
         S.queue.shift();
         IDB.del('queue', q.key);
         if (S.done[q.item.sampleId]) { S.done[q.item.sampleId].id = res.id; saveDone(); }
-        var m = '저장 완료: ' + q.item.type + ' · ' + q.item.product + ' — ' + res.result;
+        var m = (res.duplicate ? '이미 저장되어 있었습니다: ' : '저장 완료: ') + q.item.type + ' · ' + q.item.product + ' — ' + res.result;
         if (res.result === '불합격') {
           if (/^발송/.test(res.mail)) m += '\n담당자에게 알림 메일을 보냈습니다.';
           else if (res.mail === '수신자 없음') m += '\n(알림 메일 주소가 없어 메일은 보내지 않음)';
@@ -2547,10 +2616,21 @@ async function sendQueue() {
   } finally { sending = false; renderQueue(); }
 }
 function renderQueue() {
- var html = '';
-  if (S.queue.length) html = '<div class="msg ' + (S.queueErr && !sending ? 'warn' : 'info') + '">' +
-    (sending ? '⏳ 검사 결과 ' + S.queue.length + '건 저장 중…' : '⚠ 저장 안 된 검사 결과 ' + S.queue.length + '건' + (S.queueErr ? ' (' + esc(S.queueErr) + ')' : '')) +
-    (sending ? '' : ' <button class="btn sm" style="margin-left:6px" onclick="S.queueErr=\'\';sendQueue()">다시 보내기</button>') + '</div>';
+  var html = '';
+  if (S.queue.length) {
+    var list = S.queue.slice(0, 5).map(function (q, i) {
+      var it = q.item, tm = it.t ? new Date(it.t) : null;
+      return '<div style="font-size:13px;margin-top:3px">' + (i + 1) + '. ' + esc(it.type + ' · ' + it.product) + ' — ' + esc(it.d.final || '') +
+        (tm ? ' <span class="hint">(' + (tm.getMonth() + 1) + '/' + tm.getDate() + ' ' + ('0' + tm.getHours()).slice(-2) + ':' + ('0' + tm.getMinutes()).slice(-2) + ')</span>' : '') +
+        (i === 0 && sending ? ' ⏳' : '') + '</div>';
+    }).join('') + (S.queue.length > 5 ? '<div class="hint">… 외 ' + (S.queue.length - 5) + '건</div>' : '');
+    var why = S.queueErr ? (/인터넷|네트워크|fetch|Failed|연결|시간/.test(S.queueErr) ? '인터넷 연결이 불안정합니다. 와이파이·데이터를 확인한 뒤 다시 보내 주세요.' : S.queueErr) : '';
+    html = '<div class="msg ' + (S.queueErr && !sending ? 'warn' : 'info') + '" style="display:block">' +
+      (sending ? '⏳ 검사 결과 ' + S.queue.length + '건 저장 중…' : '⚠ 저장 안 된 검사 결과 ' + S.queue.length + '건') +
+      (why && !sending ? '<div style="font-size:13px;margin-top:4px"><b>이유:</b> ' + esc(why) + '</div>' : '') + list +
+      (sending ? '' : '<button class="btn sm" style="margin-top:6px" onclick="S.queueErr=\'\';sendQueue()">다시 보내기</button>') +
+      '<div class="hint" style="margin-top:4px">※ 같은 검사를 여러 번 보내도 한 번만 기록됩니다.</div></div>';
+  }
   document.querySelectorAll('.queueBox').forEach(function (el) { el.innerHTML = html; });
 }
 
@@ -2767,7 +2847,8 @@ async function makeReport() {
   busy(true, '검사대장 엑셀 만드는 중…');
   try {
     var r = await run('makeMonthlyReport', S.token, m);
-    var h = '<b>' + esc(r.name) + '</b> (검사 ' + r.count + '건)<br>';
+    var h = '<b>' + esc(r.name) + '</b><br>검사 <b>' + r.count + '건</b> · 합격 ' + (r.pass != null ? r.pass : '-') + '건 · <b style="color:var(--ng)">불합격 ' + (r.fail != null ? r.fail : '-') + '건</b>' + (r.rate != null ? ' (합격률 ' + r.rate + '%)' : '') + (r.made ? '<br><span class="hint">만든 시각 ' + esc(r.made) + '</span>' : '') + '<br>';
+    if (!r.count) h += '<span class="hint" style="color:var(--ng)">⚠ 이 달에는 검사 기록이 없습니다.</span><br>';
     h += '<a id="repDl" href="#" style="font-weight:bold">⬇ 이 기기에 내려받기</a><br>';
     h += '<a href="' + esc(r.url) + '" target="_blank">📁 구글 드라이브에서 열기</a><br><span class="hint">드라이브 「포장자재 입고검사 앱 › 월별 검사대장」 폴더에도 저장되었습니다.</span>';
     msg('repMsg', 'ok', h);
