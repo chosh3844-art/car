@@ -1755,7 +1755,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.14-19';
+var APP_VER = '12.14-20';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -2460,7 +2460,7 @@ async function finishCompare(sC, pC, quad, how, sampleQuad) {
     var sIm = await srcToImage(await loadImg(S.sel.photoId));
     var sMax = Math.max(sIm.naturalWidth || sIm.width, sIm.naturalHeight || sIm.height);
     // 비교 크기 : 사진 속 자재 크기만큼 크게 (최대 1800) — 단, 견본 사진보다 크게 키우지는 않음
-    var L = Math.round(clampi(Math.min(Math.max(lw, lh) * kq, sMax), 700, 1800));
+    var L = Math.round(clampi(Math.min(Math.max(lw, lh) * kq, sMax), 700, cmpMax()));
     if (Math.abs(L - Math.max(sC.width, sC.height)) > 40) {
       ref = toCanvas(sIm, L);
       var k2 = S.photoCanvas.width / pC.width;
@@ -2587,6 +2587,9 @@ function rerunDiff(noDraw) {
     }
 
   }
+  // 비교 크기 표시 (정밀 비교인지 알 수 있게)
+  var big = Math.max(c.W, c.H);
+  m += '<div class="hint" style="margin:0 0 4px">비교 크기 ' + big.toLocaleString() + '픽셀' + (big > 1850 ? ' · <b>정밀 비교</b>' : (cmpMax() > 1800 ? ' (견본·사진 크기 때문에 더 키울 수 없음)' : '')) + '</div>';
   $('resultSum').innerHTML = sum;
   $('cmpMsg').innerHTML = m;
   if (!noDraw) drawView(); else setTimeout(fitView, 0);
@@ -2675,11 +2678,39 @@ function sensCell() {
     return '<button data-v="' + o[0] + '" class="' + (v === o[0] ? 'on' : '') + '" onclick="setSens(\'' + o[0] + '\')">' + o[1] + '</button>';
   }).join('') + '</div>찾는 민감도 (높을수록 작은 차이까지)</div>';
 }
-function setSens(v) {
+/* 비교 최대 크기 : 민감도 90%면 정밀 비교(2,400픽셀), 그 밖에는 빠른 비교(1,800픽셀) */
+function cmpMax() { return sensPct($('sens').value) >= 85 ? 2400 : 1800; }
+async function setSens(v) {
+  var before = cmpMax();
   $('sens').value = v;
   document.querySelectorAll('#sensSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
   store('pm_sens', v);
+  if (cmpMax() !== before && S.cmp && !S.cmp.sampleQuad) {
+    busy(true, cmpMax() > before ? '정밀 비교(2,400픽셀)로 다시 맞추는 중…' : '빠른 비교로 바꾸는 중…'); await sleep(30);
+    try { await resizeCmp(cmpMax()); } catch (e) { toast(errText(e), 3000); }
+    busy(false);
+    drawView();
+    return;
+  }
   rerunDiff();
+}
+/* 이미 맞춘 위치는 그대로 두고, 비교 크기만 바꿔 다시 비교 */
+async function resizeCmp(Lmax) {
+  var c = S.cmp; if (!c || !S.photoCanvas) return;
+  var kq = S.photoCanvas.width / c.pCw, qF = c.quadP.map(function (p) { return { x: p.x * kq, y: p.y * kq }; });
+  var lw = (Math.hypot(qF[1].x - qF[0].x, qF[1].y - qF[0].y) + Math.hypot(qF[2].x - qF[3].x, qF[2].y - qF[3].y)) / 2;
+  var lh = (Math.hypot(qF[3].x - qF[0].x, qF[3].y - qF[0].y) + Math.hypot(qF[2].x - qF[1].x, qF[2].y - qF[1].y)) / 2;
+  var sIm = await srcToImage(await loadImg(S.sel.photoId));
+  var sMax = Math.max(sIm.naturalWidth || sIm.width, sIm.naturalHeight || sIm.height);
+  var L = Math.round(clampi(Math.min(Math.max(lw, lh), sMax), 700, Lmax));
+  if (Math.abs(L - Math.max(c.W, c.H)) <= 40) { rerunDiff(); return; }
+  var ref = toCanvas(sIm, L), P = pixels(S.photoCanvas);
+  c.ref = ref; c.A = pixels(ref); c.W = ref.width; c.H = ref.height; c.sharp = null;
+  c.B = warpQuadData(P, S.photoCanvas.width, S.photoCanvas.height, qF, ref.width, ref.height);
+  c.quadP = qF; c.pCw = S.photoCanvas.width;
+  c.aligned = dataToCanvas(c.B, ref.width, ref.height);
+  rerunDiff(true);
+  renderCmpInfo();
 }
 function navGo(t) {
   if (t === 'home') goHome();
