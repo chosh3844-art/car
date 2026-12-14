@@ -797,7 +797,7 @@ function detectPaper(D, W, H) {
     if (!best || res.score > best.score + 0.015 || (Math.abs(res.score - best.score) <= 0.015 && res.area > best.area)) best = res;
   }
   // 두 번째 방법 : 밝기가 확 바뀌는 선(테두리)으로 둘러싸인 곳 (흰 견본 + 밝은 책상처럼 색이 비슷할 때)
-  try {
+  if (!(best && best.score >= 0.93)) try {
     var L = new Float32Array(N), gm = new Float32Array(N), gmx = 1;
     for (i = 0; i < N; i++) L[i] = 0.299 * ch[0][i] + 0.587 * ch[1][i] + 0.114 * ch[2][i];
     for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) {
@@ -1781,7 +1781,7 @@ async function openScanCam() {
   $('camFallback').style.display = 'none';
   $('camTorch').style.display = 'none';
   $('camSample').innerHTML = ''; $('camSampBox').style.visibility = 'hidden';
-  CAM.mode = 'scan'; CAM.live = null; CAM.sampleSmall = null; CAM.sampleMid = null; CAM.sampleImg = null; CAM.ghost = 0;
+  CAM.mode = 'scan'; CAM.scanTrack = null; CAM.scanN = 0; CAM.live = null; CAM.sampleSmall = null; CAM.sampleMid = null; CAM.sampleImg = null; CAM.ghost = 0;
   setCamStatus('카메라 켜는 중…', '');
   await startCam('견본을 바탕(책상)과 다른 색 위에 놓고 전체가 보이게 비춰 주세요');
 }
@@ -2006,7 +2006,7 @@ function drawGhost(g, quad, alpha) {
 async function camLoop(id) {
   var small = document.createElement('canvas'), mid = document.createElement('canvas'), ps = document.createElement('canvas');
   while (CAM.on && CAM.loopId === id) {
-    await sleep(CAM.mode === 'scan' || CAM.trackQ ? 40 : 90);
+    await sleep(CAM.mode === 'scan' ? (CAM.scanTrack ? 5 : 25) : (CAM.trackQ ? 40 : 90));
     var v = $('camVideo');
     if (!v.videoWidth || CAM.shooting) continue;
     var R = videoRect();
@@ -2014,8 +2014,33 @@ async function camLoop(id) {
     var g = ov.getContext('2d');
     // ── 한도견본 스캔 : 바탕과 다른 네모를 찾음
     if (CAM.mode === 'scan') {
-      var pq = null;
-      try { pq = paperInFrame(v, R, ps); } catch (e0) { }
+      var pq = null, tS = performance.now();
+      // ① 바로 전 화면의 테두리에서 이어 따라가기 (아주 빠름) — 40번에 한 번은 처음부터 다시 찾아 어긋남 방지
+      CAM.scanN = (CAM.scanN || 0) + 1;
+      if (CAM.scanTrack && Date.now() - CAM.scanTrack.t < 600 && CAM.scanN % 40) {
+        try {
+          var fT = 400 / Math.max(R.vw, R.vh);
+          ps.width = Math.round(R.vw * fT); ps.height = Math.round(R.vh * fT);
+          ps.getContext('2d').drawImage(v, 0, 0, ps.width, ps.height);
+          var TD = pixels(ps), q0 = CAM.scanTrack.q.map(function (p) { return { x: p.x * fT, y: p.y * fT }; });
+          var q1 = refinePaperQuad(TD, ps.width, ps.height, q0, 1), es = quadEdgeScore(TD, ps.width, ps.height, q1);
+          if (es >= 22 && es >= CAM.scanTrack.es * 0.75) {
+            var inside = q1.every(function (p) { return p.x > 2 && p.y > 2 && p.x < ps.width - 3 && p.y < ps.height - 3; });
+            pq = { quad: q1.map(function (p) { return { x: p.x / fT, y: p.y / fT }; }), good: inside, touch: inside ? 0 : 1, glare: 0, es: es };
+          }
+        } catch (eT) { pq = null; }
+      }
+      // ② 처음부터 찾기
+      if (!pq) {
+        try { pq = paperInFrame(v, R, ps); } catch (e0) { }
+        if (pq && pq.good) try {
+          var fE = 400 / Math.max(R.vw, R.vh); ps.width = Math.round(R.vw * fE); ps.height = Math.round(R.vh * fE);
+          ps.getContext('2d').drawImage(v, 0, 0, ps.width, ps.height);
+          pq.es = quadEdgeScore(pixels(ps), ps.width, ps.height, pq.quad.map(function (p) { return { x: p.x * fE, y: p.y * fE }; }));
+        } catch (eE) { pq.es = 30; }
+      }
+      CAM.scanTrack = pq && pq.good ? { q: pq.quad, t: Date.now(), es: Math.max(22, pq.es || 30) } : null;
+      CAM.loopMs = performance.now() - tS;
       if (!CAM.on || CAM.loopId !== id) break;
       g.clearRect(0, 0, ov.width, ov.height);
       if (pq && pq.good) {
