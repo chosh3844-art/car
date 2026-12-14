@@ -1659,7 +1659,8 @@ function verWatch() {
   var check = function () {
     fetch(location.pathname + '?vc=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = /var APP_VER = '([^']+)'/.exec(t);
-      if (m && m[1] !== APP_VER) S.newVer = m[1], tryReload();
+      // 같은 새 버전으로는 한 번만 바꿔 봄 (저장된 옛 화면이 계속 열려 반복되는 것 방지)
+      if (m && m[1] !== APP_VER && store('pm_verTry') !== m[1]) { S.newVer = m[1]; tryReload(); }
     }).catch(function () { });
   };
   document.addEventListener('visibilitychange', function () {
@@ -1672,8 +1673,10 @@ function tryReload() {
   if (!S.newVer) return;
   var cur = document.querySelector('.page.on');
   if (cur && cur.id === 'pg-home' && !CAM.on && $('busy').style.display !== 'flex' && !(S.queue && S.queue.length && sending)) {
+    store('pm_verTry', S.newVer);
     toast('새 버전(' + S.newVer + ')으로 바꾸는 중…', 1500);
-    setTimeout(function () { location.reload(); }, 600);
+    // 주소 끝을 바꿔서 열면 저장된 옛 화면이 아니라 새 화면을 받음
+    setTimeout(function () { location.replace(location.pathname + '?v=' + encodeURIComponent(S.newVer)); }, 600);
   }
 }
 async function init() {
@@ -1755,7 +1758,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.14-20';
+var APP_VER = '12.14-21';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
