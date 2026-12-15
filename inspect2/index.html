@@ -235,6 +235,11 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <b style="color:#1e8e3e">📲 휴대폰 앱 설치하기 (안드로이드)</b><br>
       <span class="hint">갤럭시 카메라처럼 모서리를 자동으로 빠르게 맞춰 찍습니다. 눌러서 받은 파일을 열어 설치하세요.</span>
     </a>
+    <div id="iosBox" class="card" style="display:none;margin-top:10px;border:2px solid #2b8fd6">
+      <b style="color:#2b8fd6">📲 아이폰 홈 화면에 앱으로 추가하기</b><br>
+      <span class="hint">① 사파리 아래쪽 <b>[공유 버튼(네모에 위 화살표)]</b>을 누르고 → ② <b>[홈 화면에 추가]</b> → ③ 오른쪽 위 <b>[추가]</b>를 누르세요.<br>홈 화면의 「입고검사」 아이콘으로 열면 앱처럼 화면 가득 쓸 수 있습니다.</span>
+      <div style="text-align:right;margin-top:6px"><button class="btn line" style="margin:0;width:auto;padding:6px 14px" onclick="store('pm_ios_hide','1');$('iosBox').style.display='none'">닫기</button></div>
+    </div>
     <div class="hint" style="text-align:center;margin-top:8px;opacity:.7">앱 버전 <span id="appVer"></span></div>
   </section>
 
@@ -379,7 +384,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   <div id="camStatus"></div>
   <div id="camFallback">
     <div id="camFbMsg" style="font-size:16px;line-height:1.6;margin-bottom:14px">이 휴대폰에서는 앱 안 카메라를 쓸 수 없습니다.<br>휴대폰 기본 카메라로 찍어 주세요.</div>
-    <a id="camFbChrome" class="btn" style="display:none;background:#1e8e3e;text-decoration:none;text-align:center" target="_top" onclick="openOutside(event)">🌐 크롬으로 열기 (앱 안 카메라 사용)</a>
+    <a id="camFbChrome" class="btn" style="display:none;background:#1e8e3e;text-decoration:none;text-align:center" target="_top" onclick="openOutside(event)"><span class="brName">🌐 크롬</span>으로 열기 (앱 안 카메라 사용)</a>
     <button class="btn sky" onclick="camFallbackPick(true)">📷 기본 카메라로 찍기</button>
     <button class="btn line" style="background:transparent;color:#fff;border-color:#fff" onclick="camFallbackPick(false)">🖼 앨범에서 고르기</button>
   </div>
@@ -1683,6 +1688,7 @@ function exitCancel() { $('exitDlg').style.display = 'none'; navPush(); }
 function exitOk() {
   $('exitDlg').style.display = 'none';
   if (NATIVE) { try { InspectNative.exitApp(); return; } catch (eN) { } }
+  if (IOS) { navPush(); toast('아이폰은 화면 맨 아래를 위로 밀어 올리면 앱에서 나갑니다.', 3500); return; }
   NAV.exiting = true;
   // ① 설치한 앱 창 닫기 (되는 휴대폰에서는 바로 닫힘)
   try { window.close(); } catch (e) { }
@@ -1886,6 +1892,7 @@ function tryReload() {
 async function init() {
   $('appVer').textContent = APP_VER + (NATIVE ? ' · 휴대폰 앱 ' + (function () { try { return InspectNative.version(); } catch (e) { return ''; } })() : '');
   if (/Android/i.test(navigator.userAgent) && !NATIVE) $('apkBox').style.display = 'block';
+  if (IOS && !isStandalone() && store('pm_ios_hide') !== '1' && !inAppName()) $('iosBox').style.display = 'block';
   verWatch();
   CAM.auto = store('pm_auto') !== '0';
   (function () { if (store('pm_sensV') !== '2') { store('pm_sens', '70%'); store('pm_sensV', '2'); } })();   // 정밀도 설정을 권장값(70%)으로 한 번 다시 맞춤
@@ -1964,7 +1971,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.15-27';
+var APP_VER = '12.16-28';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -2243,20 +2250,22 @@ function inAppCheck() {
   var box = document.createElement('div');
   box.id = 'inAppBar';
   box.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:140;background:#fff3cd;border:2px solid #f0ad4e;border-radius:12px;padding:12px;font-size:15px;line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.2)';
-  box.innerHTML = '<b>' + esc(nm) + ' 안에서 열려 있습니다.</b><br>여기서는 <b>앱 안 카메라(자동 테두리·자동 촬영)</b>를 쓸 수 없습니다. 크롬으로 열어 주세요.' +
-    '<div class="row" style="margin-top:10px"><a class="btn" target="_top" href="' + esc(outsideUrl() || '#') + '" style="margin:0;background:#1e8e3e;text-decoration:none;text-align:center" onclick="openOutside(event)">🌐 크롬으로 열기</a>' +
+  box.innerHTML = '<b>' + esc(nm) + ' 안에서 열려 있습니다.</b><br>여기서는 <b>앱 안 카메라(자동 테두리·자동 촬영)</b>를 쓸 수 없습니다. ' + BROWSER + '로 열어 주세요.' +
+    '<div class="row" style="margin-top:10px"><a class="btn" target="_top" href="' + esc(outsideUrl() || '#') + '" style="margin:0;background:#1e8e3e;text-decoration:none;text-align:center" onclick="openOutside(event)">🌐 ' + BROWSER + '로 열기</a>' +
     '<button class="btn line" style="margin:0" onclick="store(\'pm_inapp_hide\', today()); this.closest(\'#inAppBar\').remove()">닫기</button></div>';
   document.body.appendChild(box);
 }
 function camFallbackMsg(e) {
   var nm = inAppName(), en = (e && e.name) || '', t;
-  if (nm) t = '<b>' + esc(nm) + ' 안에서는</b> 앱 안 카메라를 쓸 수 없습니다.<br>아래 [크롬으로 열기]를 누르면 앱 안 카메라로 찍을 수 있습니다.';
+  if (nm) t = '<b>' + esc(nm) + ' 안에서는</b> 앱 안 카메라를 쓸 수 없습니다.<br>아래 [' + BROWSER + '로 열기]를 누르면 앱 안 카메라로 찍을 수 있습니다.';
+  else if ((en === 'NotAllowedError' || en === 'SecurityError') && IOS) t = '<b>카메라 사용이 차단되어 있습니다.</b><br>아이폰 [설정] → [Safari] → [카메라] → <b>허용</b>으로 바꾸거나, 사파리 주소창 왼쪽 [가가] → [웹 사이트 설정] → [카메라] → <b>허용</b>으로 바꾼 뒤 다시 눌러 주세요.';
   else if (en === 'NotAllowedError' || en === 'SecurityError') t = '<b>카메라 사용이 차단되어 있습니다.</b><br>주소창 왼쪽 자물쇠(🔒) → [권한] → [카메라] → <b>허용</b>으로 바꾼 뒤 다시 눌러 주세요.';
   else if (en === 'NotReadableError') t = '<b>다른 앱이 카메라를 쓰고 있습니다.</b><br>카메라를 쓰는 다른 앱을 닫고 다시 눌러 주세요.';
   else if (en === 'NotFoundError' || en === 'OverconstrainedError') t = '카메라를 찾지 못했습니다.<br>휴대폰 기본 카메라로 찍어 주세요.';
-  else t = '이 화면에서는 앱 안 카메라를 쓸 수 없습니다.<br>크롬으로 열거나 휴대폰 기본 카메라로 찍어 주세요.';
+  else t = '이 화면에서는 앱 안 카메라를 쓸 수 없습니다.<br>' + BROWSER + '로 열거나 휴대폰 기본 카메라로 찍어 주세요.';
   $('camFbMsg').innerHTML = t;
   $('camFbChrome').href = outsideUrl() || '#';
+  Array.prototype.forEach.call(document.querySelectorAll('.brName'), function (e) { e.textContent = '🌐 ' + BROWSER; });
   $('camFbChrome').style.display = (nm || (!en || en === 'TypeError' || en === 'Error')) ? 'block' : 'none';
 }
 /* 화면을 누르면 그 곳에 초점 맞추기 */
@@ -3450,6 +3459,10 @@ function askDeleteSample() {
   $('delDlgTxt').innerHTML = '<b>' + esc(s.product) + ' · ' + esc(s.type) + '</b> (' + esc(s.id) + ')<br>검사 목록에서 사라지고 되돌릴 수 없습니다.<br><span style="color:#666;font-size:13px">지난 검사 기록과 견본 사진 파일은 그대로 남습니다.<br>잠시 쓰지 않을 견본은 삭제 대신 [사용 중] 체크를 해제하세요.</span>';
   $('delDlg').style.display = 'flex'; navPush();
 }
+/* ---------- 아이폰·아이패드 ---------- */
+var IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var BROWSER = IOS ? '사파리' : '크롬';
+function isStandalone() { try { return !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); } catch (e) { return false; } }
 /* ---------- 휴대폰 설치 앱(안드로이드) : 구글 문서 스캔 ---------- */
 var NATIVE = !!(window.InspectNative && typeof InspectNative.scan === 'function');
 function nativeScan(what) {
