@@ -23,6 +23,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -149,6 +152,29 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    /** 제품 바코드 읽기 : 구글 바코드 스캔 화면 (카메라 권한 없이 동작) */
+    private var codeScanning = false
+    private fun codeDone(status: String, value: String) {
+        codeScanning = false
+        web.evaluateJavascript("window.__nativeCodeDone && window.__nativeCodeDone(" + JSONObject.quote(status) + "," + JSONObject.quote(value) + ")", null)
+    }
+    private fun startCodeScan() {
+        if (codeScanning) return
+        codeScanning = true
+        val opts = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(
+                Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
+                Barcode.FORMAT_ITF, Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39, Barcode.FORMAT_CODE_93,
+                Barcode.FORMAT_CODABAR, Barcode.FORMAT_QR_CODE, Barcode.FORMAT_DATA_MATRIX
+            )
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(this, opts).startScan()
+            .addOnSuccessListener { b -> codeDone("ok", b.rawValue ?: "") }
+            .addOnCanceledListener { codeDone("cancel", "") }
+            .addOnFailureListener { e -> codeDone("error:" + (e.message ?: "바코드 스캔을 시작하지 못했습니다"), "") }
+    }
+
     /** 스캔한 사진 → 긴 쪽 최대 3200픽셀 JPEG → 글자로 바꿔 앱 화면에 넘김 */
     private fun encode(uri: Uri): String {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -174,6 +200,7 @@ class MainActivity : ComponentActivity() {
     /** 앱 화면(자바스크립트)에서 부르는 기능 */
     inner class Bridge {
         @JavascriptInterface fun scan(kind: String) { runOnUiThread { startScan() } }
+        @JavascriptInterface fun scanCode() { runOnUiThread { startCodeScan() } }
         @JavascriptInterface fun takeResult(): String { val s = scanResult ?: ""; scanResult = null; return s }
         @JavascriptInterface fun exitApp() { runOnUiThread { finishAndRemoveTask() } }
         @JavascriptInterface fun version(): String = appVersion()
