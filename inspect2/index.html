@@ -1798,7 +1798,7 @@ var S = {
 };
 var PAGE_TITLE = {
   'pg-main': '포장재 입고검사 · 제품확인 검사', 'pg-home': '포장재 입고검사', 'pg-pchk': '제품확인 검사', 'pg-pscan': '제품확인 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
-  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '한도견본 관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 확인'
+  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '견본 관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 확인'
 };
 
 /* ======================= 공통 도우미 ======================= */
@@ -2309,7 +2309,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-43';
+var APP_VER = '12.16-44';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -4604,7 +4604,7 @@ function renderAdmin() {
     g.forEach(function (s) {
     html += '<div class="item" onclick="openSampleForm(\'' + s.id + '\')"><span class="badge ' + (s.active ? '' : 'gray') + '">' + esc(prod ? prodKind(s) : s.type) + '</span>' +
       '<div class="grow"><div class="nm">' + esc(s.product) + (s.active ? '' : ' <span class="badge gray">미사용</span>') + '</div>' +
-      '<div class="sub">' + esc(s.id) + ' · ' + esc(s.supplier || '-') + (s.photoId ? '' : ' · <b style="color:var(--ng)">사진 없음</b>') + (codesOf(s).length ? ' · <span class="bcCode" style="font-size:12px">▥ ' + esc(codesOf(s).join(', ')) + '</span>' : '') + (noteExcl(s.note).length ? ' · 제외 ' + noteExcl(s.note).length + '곳' : '') + '</div></div><span>›</span></div>';
+      '<div class="sub">' + esc(s.id) + ' · ' + esc(s.supplier || '-') + (s.photoId ? '' : ' · <b style="color:var(--ng)">사진 없음</b>') + (codesOf(s).length ? ' · <span class="bcCode" style="font-size:12px">▥ ' + esc(codesOf(s).map(function (c) { return c.length > 24 ? c.slice(0, 24) + '…' : c; }).join(', ')) + '</span>' : '') + (noteExcl(s.note).length ? ' · 제외 ' + noteExcl(s.note).length + '곳' : '') + '</div></div><span>›</span></div>';
     });
     html += '</div>';
   });
