@@ -203,6 +203,27 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .actrow .judge { flex:1; }
   .actrow .judge button { padding:12px 0; font-size:16px; }
   .actrow .btn { width:auto; flex:0 0 84px; margin:0; padding:12px 0; }
+  /* ----- 바코드 ----- */
+  .bcico { display:inline-block; width:26px; height:22px; background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 10px,transparent 10px 12px); border-radius:2px; vertical-align:middle; }
+  #nav button span.bcico { color:#333; }
+  #nav { transform:translateZ(0); will-change:transform; }
+  #bc { position:fixed; inset:0; background:#000; z-index:86; display:none; }
+  #bcVideo { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; }
+  #bc .ctop { position:absolute; left:0; right:0; top:0; display:flex; align-items:center; gap:10px; padding:12px; color:#fff; background:linear-gradient(rgba(0,0,0,.7),transparent); z-index:2; }
+  #bc .ctop button { background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:20px; padding:8px 14px; font-size:15px; }
+  #bc .ctop .t { flex:1; font-weight:bold; font-size:16px; }
+  #bcGuide { position:absolute; left:8%; right:8%; top:34%; height:26%; border:3px solid rgba(255,255,255,.9); border-radius:14px; box-shadow:0 0 0 2000px rgba(0,0,0,.45); z-index:1; transition:border-color .15s; }
+  #bcGuide.hit { border-color:#2ee66b; }
+  #bcGuide i { position:absolute; left:6%; right:6%; top:50%; height:2px; background:#ff3d3d; box-shadow:0 0 8px #ff3d3d; animation:bcl 1.6s ease-in-out infinite; }
+  @keyframes bcl { 0%,100% { transform:translateY(-38px); } 50% { transform:translateY(38px); } }
+  #bcStatus { position:absolute; left:50%; top:calc(60% + 16px); transform:translateX(-50%); color:#fff; background:rgba(0,0,0,.55); padding:8px 14px; border-radius:20px; font-size:15px; white-space:nowrap; max-width:94%; overflow:hidden; text-overflow:ellipsis; z-index:2; }
+  #bc .cbot { position:absolute; left:0; right:0; bottom:0; padding:18px 16px calc(22px + env(safe-area-inset-bottom,0px)); display:flex; gap:10px; z-index:2; background:linear-gradient(transparent,rgba(0,0,0,.75)); }
+  #bc .cbot button { flex:1; border:0; border-radius:12px; padding:14px; font-size:16px; font-weight:bold; background:rgba(255,255,255,.92); color:var(--navy); }
+  .bcHit { background:#fff; border:2px solid var(--ok); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .bcHit .pn { font-size:19px; font-weight:bold; color:var(--navy); margin:4px 0 2px; }
+  .bcCode { font-family:monospace; font-size:15px; letter-spacing:1px; color:#333; }
+  .bcMiss { background:#fff; border:2px solid var(--ng); border-radius:12px; padding:12px; margin-bottom:10px; }
+  #exCv { width:100%; display:block; touch-action:none; border:1px solid var(--line); border-radius:8px; background:#eee; }
   .chkline { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:15px; }
   .chkline input { width:22px; height:22px; }
 </style>
@@ -252,6 +273,24 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div class="queueBox"></div>
     <input id="prodSearch" placeholder="제품명으로 찾기" oninput="renderProducts()">
     <div id="prodList" style="margin-top:10px"></div>
+  </section>
+
+  <!-- ===== 바코드로 제품 찾기 ===== -->
+  <section class="page" id="pg-barcode">
+    <div class="card">
+      <h2 style="font-size:18px"><span class="bcico" style="color:var(--navy)"></span> 바코드로 제품 확인</h2>
+      <div class="hint" style="margin:-4px 0 4px">제품(병·캔)이나 박스의 바코드를 비추면 <b>어떤 제품인지</b> 알려 주고, 바로 한도견본 검사로 넘어갈 수 있습니다.</div>
+      <button class="btn sky" style="font-size:18px;padding:16px" onclick="openBarcodeCam('find')">📷 바코드 스캔</button>
+      <div class="row" style="margin-top:10px">
+        <input id="bcInput" inputmode="numeric" autocomplete="off" maxlength="48" placeholder="바코드 숫자 직접 입력" onkeydown="if(event.key==='Enter')bcManual()">
+        <button class="btn sm" style="flex:0 0 auto" onclick="bcManual()">찾기</button>
+      </div>
+    </div>
+    <div id="bcResult"></div>
+    <div class="card" id="bcRecentCard" style="display:none">
+      <h2>최근 확인한 바코드 <span class="hint">(이 휴대폰)</span></h2>
+      <div id="bcRecent"></div>
+    </div>
   </section>
 
   <!-- ===== ③ 자동 비교 ===== -->
@@ -352,7 +391,12 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <label class="f">공급업체</label>
       <input id="smSupplier" maxlength="50">
       <label class="f">비고</label>
-      <input id="smNote" maxlength="200" placeholder="예) 2026년 12월 개정 견본">
+      <input id="smNote" maxlength="150" placeholder="예) 2026년 12월 개정 견본">
+      <label class="f">제품 바코드 <span class="hint">(여러 개는 쉼표로 구분 · 병 바코드, 박스 바코드 등)</span></label>
+      <div class="row">
+        <input id="smBarcode" inputmode="numeric" autocomplete="off" maxlength="120" placeholder="예) 8801234567890">
+        <button class="btn sky sm" style="flex:0 0 auto" onclick="openBarcodeCam('form')">📷 스캔</button>
+      </div>
       <div class="chkline"><input type="checkbox" id="smActive" checked><label for="smActive">사용 중 (해제하면 검사 목록에서 숨김)</label></div>
     </div>
     <div class="card">
@@ -365,6 +409,11 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <button class="btn line" id="smCropBtn" onclick="cropSamplePhoto()" style="display:none">✂ 견본 테두리 다시 맞추기</button>
       <div class="msg info">자동 비교가 정확하려면 <b>견본 사진에 견본만 꽉 차게</b> 나와야 합니다. 바탕이 같이 찍혔으면 [견본 테두리 다시 맞추기]를 눌러 주세요.</div>
     </div>
+    <div class="card">
+      <h2>검사 제외 구역 <span class="hint" id="exCount"></span></h2>
+      <div class="hint">제조일자·LOT 번호처럼 <b>입고될 때마다 바뀌는 인쇄 부분</b>을 네모로 지정하면, 그 부분은 비교하지 않아 정상품이 불합격으로 나오지 않습니다.</div>
+      <button class="btn line" onclick="openExclEditor()">🚫 제외 구역 지정하기</button>
+    </div>
     <button class="btn" onclick="saveSample()">저장</button>
     <button class="btn line" id="smDelBtn" onclick="askDeleteSample()" style="display:none;color:#c62828;border-color:#c62828">🗑 이 한도견본 삭제</button>
   </section>
@@ -372,6 +421,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 
 <nav id="nav">
   <button data-tab="home" onclick="navGo('home')"><span>📷</span>검사</button>
+  <button data-tab="barcode" onclick="navGo('barcode')"><span class="bcico"></span>바코드</button>
   <button data-tab="logs" onclick="navGo('logs')"><span>📋</span>기록</button>
   <button data-tab="admin" onclick="navGo('admin')"><span>🔒</span>견본 관리</button>
 </nav>
@@ -393,6 +443,13 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <button class="shutter" id="camShutter" onclick="camShutterTap()" aria-label="촬영"><i></i></button>
     <button class="calbum" onclick="camAlbum()">🖼<span>앨범</span></button>
   </div>
+</div>
+<div id="bc">
+  <video id="bcVideo" playsinline muted autoplay></video>
+  <div class="ctop"><button onclick="closeBarcodeCam()">✕ 닫기</button><div class="t" id="bcTitle">바코드 스캔</div><button id="bcTorch" onclick="bcToggleTorch()" style="display:none">🔦</button></div>
+  <div id="bcGuide"><i></i></div>
+  <div id="bcStatus">바코드를 네모 안에 비춰 주세요</div>
+  <div class="cbot"><button onclick="bcTypeIn()">⌨ 숫자 직접 입력</button></div>
 </div>
 <div id="delDlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:130;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:14px;padding:22px 18px 16px;width:86%;max-width:360px;text-align:center">
@@ -1639,7 +1696,7 @@ var S = {
 };
 var PAGE_TITLE = {
   'pg-home': '포장자재 입고검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
-  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '한도견본 관리', 'pg-sample': '한도견본 등록'
+  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '한도견본 관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 제품 확인'
 };
 
 /* ======================= 공통 도우미 ======================= */
@@ -1721,7 +1778,7 @@ function show(id, noHistory) {
   $('title').textContent = PAGE_TITLE[id] || '포장자재 입고검사';
   $('backBtn').style.display = id === 'pg-home' ? 'none' : 'inline';
   if (id !== 'pg-compare') stopBlink();
-  var tab = (id === 'pg-logs') ? 'logs' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
+  var tab = (id === 'pg-logs') ? 'logs' : (id === 'pg-barcode') ? 'barcode' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
   document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (id === 'pg-home') renderTypeGrid();
   if (id === 'pg-prod' && S.type) renderProducts();
@@ -1770,6 +1827,7 @@ function handleBack() {
   if ($('zoom').style.display === 'block') { $('zoom').style.display = 'none'; return; }
   if ($('modal').style.display === 'block') { closeModal(); return; }
   if ($('cam').style.display === 'block') { closeCam(); return; }
+  if ($('bc').style.display === 'block') { closeBarcodeCam(); return; }
   if ($('busy').style.display === 'flex') { navPush(); return; }
   var cur = document.querySelector('.page.on').id;
   if (cur !== 'pg-home') {
@@ -2003,6 +2061,8 @@ async function init() {
   try {
     var d = embedded || await run('getInitData');
     S.factory = d.factory || ''; S.samples = d.samples || []; S.appUrl = d.appUrl || '';
+    metaFrom(S.samples);
+    if ($('pg-barcode').classList.contains('on')) bcHint();
     inAppCheck();
     $('fac').textContent = S.factory;
     renderTypeGrid();
@@ -2020,7 +2080,7 @@ async function init() {
   setTimeout(preloadSamples, 1500);
 }
 async function refreshSamples() {
-  try { var d = await run('getInitData'); S.samples = d.samples || []; } catch (e) { }
+  try { var d = await run('getInitData'); S.samples = d.samples || []; metaFrom(S.samples); } catch (e) { }
 }
 
 /* ======================= ① 종류 → ② 제품명 → ③ 촬영 ======================= */
@@ -2066,7 +2126,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-29';
+var APP_VER = '12.16-31';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -2903,7 +2963,7 @@ async function finishCompare(sC, pC, quad, how, sampleQuad) {
   var rf = how === '자동 맞춤' ? { quad: quad, used: 1 } : refineQuad(P, pC.width, pC.height, quad, A, ref.width, ref.height);
   busy(true, '다른 곳 찾는 중…'); await sleep(30);
   var B = warpQuadData(P, pC.width, pC.height, rf.quad, ref.width, ref.height);
-  S.cmp = { ref: ref, A: A, B: B, W: ref.width, H: ref.height, how: how, photo: S.photo, refined: rf.used, quadP: rf.quad, pCw: pC.width, sampleQuad: sampleQuad || null, sCw: sC.width };
+  S.cmp = { ref: ref, A: A, B: B, W: ref.width, H: ref.height, how: how, photo: S.photo, refined: rf.used, quadP: rf.quad, pCw: pC.width, sampleQuad: sampleQuad || null, sCw: sC.width, sCh: sC.height };
   S.cmp.aligned = dataToCanvas(B, ref.width, ref.height);
   rerunDiff(true);
   S.view = 'diff';
@@ -2987,7 +3047,9 @@ function quadSize(q, max) {
 function rerunDiff(noDraw) {
   if (!S.cmp) return;
   var c = S.cmp;
-  var r = computeDiffData(c.A, c.B, c.W, c.H, $('sens').value);
+  c.excl = sampleExcl(S.sel);
+  if (c.excl.length && (!c.Bx || c.BxOf !== c.B)) { c.Bx = applyExcl(c.B, c.W, c.H, c.excl, c.sampleQuad, c.sCw, c.sCh); c.BxOf = c.B; }   // 비교 크기를 바꾸면 다시 계산
+  var r = computeDiffData(c.A, c.excl.length ? c.Bx : c.B, c.W, c.H, $('sens').value);
   c.res = r;
   var sum = '', m = '';
   if (!r.ok) {
@@ -3025,6 +3087,7 @@ function rerunDiff(noDraw) {
     else why = '<br>⚠ 자재가 사진에 작게 찍혀서 더 정밀하게 비교할 수 없습니다. <b>조금 더 가까이</b>(자재가 화면에 가득 차게) 찍어 주세요.';
   }
   m += '<div class="hint" style="margin:0 0 4px">비교 크기 ' + big.toLocaleString() + '픽셀' + (big > 1850 ? ' · <b>정밀 비교</b>' : '') + (sensPct($('sens').value) >= 85 || big < 1100 ? why : '') + '</div>';
+  if (r.ok && c.excl && c.excl.length) m += '<div class="hint" style="margin:-2px 0 4px">🚫 검사 제외 구역 ' + c.excl.length + '곳(날짜·LOT 등)은 비교하지 않았습니다.</div>';
   $('resultSum').innerHTML = sum;
   $('cmpMsg').innerHTML = m;
   if (!noDraw) drawView(); else setTimeout(fitView, 0);
@@ -3049,6 +3112,7 @@ function renderDiffCanvas() {
       g.fillStyle = '#fff'; g.fillText(String(k + 1), tx + 4, ty);
     });
   }
+  if (c.excl && c.excl.length && !c.sampleQuad) c.excl.forEach(function (q, k) { exRect(g, q.x * c.W, q.y * c.H, q.w * c.W, q.h * c.H, String(k + 1)); });
   return cv;
 }
 function stopBlink() { if (S.blinkTimer) { clearInterval(S.blinkTimer); S.blinkTimer = null; } }
@@ -3147,8 +3211,464 @@ async function resizeCmp(Lmax) {
   rerunDiff(true);
   renderCmpInfo();
 }
+/* ======================= 바코드로 제품 확인 · 검사 제외 구역 ======================= */
+/* 바코드·제외 구역은 한도견본 「비고」 끝에 짧은 표시로 함께 저장 (구글 시트 쪽 코드를 바꾸지 않아도 되게)
+   예) 2026년 12월 개정 견본 [바코드:8801234567890,18801234567897] [제외:.12,.80,.30,.08] */
+var TAG_BC = /\s*\[바코드:([^\]]*)\]/, TAG_EX = /\s*\[제외:([^\]]*)\]/;
+function noteText(note) { return String(note || '').replace(TAG_BC, '').replace(TAG_EX, '').trim(); }
+function parseCodes(txt) {
+  var out = [];
+  String(txt || '').split(/[,\s/;]+/).forEach(function (c) { c = normCode(c); if (c && out.indexOf(c) < 0) out.push(c); });
+  return out;
+}
+function noteCodes(note) { var m = TAG_BC.exec(String(note || '')); return m ? parseCodes(m[1]) : []; }
+/* 견본의 바코드 : 구글 시트 「바코드」 칸 + (예비) 비고 칸 표시 */
+function codesOf(s) {
+  if (!s) return [];
+  var a = parseCodes(s.barcode || '');
+  noteCodes(s.note).forEach(function (c) { if (a.indexOf(c) < 0) a.push(c); });
+  return a;
+}
+function hasData(s) { return s && ('barcode' in s || 'note' in s); }
+function noteExcl(note) {
+  var m = TAG_EX.exec(String(note || '')); if (!m) return [];
+  return m[1].split('|').map(function (t) {
+    var v = t.split(',').map(Number);
+    if (v.length !== 4 || v.some(isNaN)) return null;
+    return { x: clampi(v[0], 0, 1), y: clampi(v[1], 0, 1), w: clampi(v[2], 0, 1), h: clampi(v[3], 0, 1) };
+  }).filter(function (r) { return r && r.w > 0.005 && r.h > 0.005; });
+}
+function num3(v) { return String(Math.round(v * 1000) / 1000).replace(/^0\./, '.'); }
+function buildNote(text, codes, excl) {
+  var n = String(text || '').trim();
+  if (codes && codes.length) n += (n ? ' ' : '') + '[바코드:' + codes.join(',') + ']';
+  if (excl && excl.length) n += (n ? ' ' : '') + '[제외:' + excl.map(function (r) { return [r.x, r.y, r.w, r.h].map(num3).join(','); }).join('|') + ']';
+  return n;
+}
+/* 이 휴대폰에 견본별 바코드·제외 구역을 기억 (관리자 자료를 받을 때마다 새로 고침) */
+function metaAll() { try { return JSON.parse(store('pm_meta') || '{}') || {}; } catch (e) { return {}; } }
+function metaFrom(list) {
+  if (!list || !list.length || !list.some(hasData)) return;
+  var m = {};
+  list.forEach(function (s) { var c = codesOf(s), x = noteExcl(s.note); if (c.length || x.length) m[s.id] = { c: c, x: x, p: s.product }; });
+  store('pm_meta', JSON.stringify(m));
+}
+function sampleMeta(s) {
+  if (!s) return { c: [], x: [] };
+  if (hasData(s)) return { c: codesOf(s), x: noteExcl(s.note) };
+  var a = (S.admSamples || []).filter(function (x) { return x.id === s.id; })[0];
+  if (hasData(a)) return { c: codesOf(a), x: noteExcl(a.note) };
+  var m = metaAll()[s.id];
+  return m ? { c: m.c || [], x: m.x || [] } : { c: [], x: [] };
+}
+function sampleExcl(s) { return sampleMeta(s).x; }
+function hasCodeData() {
+  if (S.samples.some(hasData)) return true;
+  if (S.admSamples && S.admSamples.length) return true;
+  return Object.keys(metaAll()).length > 0;
+}
+
+/* ---------- 바코드 숫자 검사 (체크 숫자) ---------- */
+function gtinOk(c) {
+  if (!/^\d+$/.test(c) || [8, 12, 13, 14].indexOf(c.length) < 0) return true;   // 숫자 바코드가 아니면 검사하지 않음
+  var s = 0, n = c.length;
+  for (var i = 0; i < n - 1; i++) s += (+c[n - 2 - i]) * (i % 2 ? 1 : 3);
+  return (10 - s % 10) % 10 === +c[n - 1];
+}
+/* 박스 바코드(14자리)와 낱개 바코드(13자리)는 가운데 12자리가 같으면 같은 제품 */
+function gtinCore(c) {
+  if (/^\d{14}$/.test(c)) return c.substr(1, 12);
+  if (/^\d{13}$/.test(c)) return c.substr(0, 12);
+  return '';
+}
+function findByCode(code) {
+  code = normCode(code);
+  var core = gtinCore(code), seen = {}, exact = [], rel = [];
+  var pool = S.samples.slice();
+  (S.admSamples || []).forEach(function (a) { if (!pool.some(function (s) { return s.id === a.id; })) pool.push(a); });
+  pool.forEach(function (s) {
+    var cs = sampleMeta(s).c;
+    if (!cs.length) return;
+    if (cs.indexOf(code) >= 0) exact.push(s);
+    else if (core && cs.some(function (c) { return gtinCore(c) === core; })) rel.push(s);
+  });
+  // 이 휴대폰에서 직접 연결해 둔 바코드
+  var local = bcLocal()[code];
+  return { exact: exact, rel: rel, local: local || '' };
+}
+function jsq(t) { return encodeURIComponent(String(t)).replace(/'/g, '%27'); }
+function bcLocal() { try { return JSON.parse(store('pm_bclocal') || '{}') || {}; } catch (e) { return {}; } }
+
+/* ---------- 바코드 화면 ---------- */
+function openBarcodePage() {
+  S.history = ['pg-home'];
+  show('pg-barcode', true);
+  renderBcRecent();
+  bcHint();
+}
+/* 안내 문구 : 견본 자료를 받은 뒤, 바코드가 등록된 견본이 하나도 없을 때만 표시 */
+function bcHint() {
+  var el = $('bcResult');
+  if (el.innerHTML && !el.querySelector('.bcNone')) return;
+  var any = S.samples.some(function (s) { return sampleMeta(s).c.length; }) || Object.keys(bcLocal()).length;
+  el.innerHTML = (S.samples.length && !any)
+    ? '<div class="msg warn bcNone">아직 <b>바코드가 등록된 한도견본이 없습니다.</b><br>[견본 관리]에서 견본을 열어 <b>제품 바코드</b> 칸에 스캔해 넣고 저장해 주세요.</div>'
+    : '';
+}
+function bcManual() {
+  var v = $('bcInput').value.replace(/\s/g, '');
+  if (!v) { toast('바코드 숫자를 입력해 주세요.'); $('bcInput').focus(); return; }
+  $('bcInput').blur();
+  bcLookup(v, '직접 입력');
+}
+async function bcLookup(raw, how) {
+  var code = normCode(raw);
+  if (!code) return;
+  if (!gtinOk(code)) {
+    $('bcResult').innerHTML = '<div class="bcMiss"><b style="color:var(--ng)">바코드 숫자가 맞지 않습니다</b><div class="bcCode">' + esc(code) + '</div><div class="hint" style="margin-top:6px">마지막 확인 숫자가 틀립니다. 잘못 읽혔거나 잘못 입력했을 수 있으니 다시 스캔하거나 숫자를 확인해 주세요.</div></div>';
+    return;
+  }
+  var r = findByCode(code);
+  // 찾지 못했고, 이 휴대폰에 관리자 로그인이 남아 있으면 최신 목록을 받아 한 번 더 찾기
+  if (!r.exact.length && !r.rel.length && !S.token && store('pm_adm')) {
+    busy(true, '바코드 목록 확인 중…');
+    try { var a = await run('adminResume', store('pm_adm')); S.admSamples = a.samples || []; metaFrom(S.admSamples); r = findByCode(code); }
+    catch (e) { } finally { busy(false); }
+  }
+  var list = r.exact.length ? r.exact : r.rel;
+  var products = [];
+  list.forEach(function (s) { if (products.indexOf(s.product) < 0) products.push(s.product); });
+  if (!products.length && r.local) products = [r.local];
+  var h = '';
+  if (products.length) {
+    products.forEach(function (p) { h += bcProductCard(code, p, !r.exact.length && r.rel.length, how); });
+    bcRecentAdd(code, products.join(', '));
+  } else {
+    h = '<div class="bcMiss"><b style="color:var(--ng);font-size:17px">❓ 등록되지 않은 바코드입니다</b>' +
+      '<div class="bcCode" style="margin-top:4px">' + esc(code) + '</div>' +
+      '<div class="hint" style="margin-top:6px">어느 제품의 바코드인지 아래에서 고르면 연결해 둡니다.' + (S.token ? ' (관리자로 로그인되어 있어 <b>모든 휴대폰에 공유</b>됩니다)' : ' (관리자가 아니면 <b>이 휴대폰에만</b> 기억됩니다)') + '</div>' +
+      '<select id="bcLinkSel" style="margin-top:8px"><option value="">제품 선택</option>' + bcProductNames().map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select>' +
+      '<button class="btn" onclick="bcLink(decodeURIComponent(\'' + jsq(code) + '\'))">이 제품에 바코드 연결</button></div>';
+    bcRecentAdd(code, '');
+  }
+  $('bcResult').innerHTML = h;
+  S.samples.filter(function (s) { return products.indexOf(s.product) >= 0; }).forEach(function (s) { thumbInto('bt_' + s.id, s.photoId); });
+  setTimeout(function () { try { var y = $('bcResult').getBoundingClientRect().top + window.pageYOffset - 70; window.scrollTo(0, Math.max(0, y)); } catch (e) { } }, 50);
+}
+function bcProductNames() {
+  var n = {};
+  S.samples.forEach(function (s) { n[s.product] = 1; });
+  (S.admSamples || []).forEach(function (s) { n[s.product] = 1; });
+  return Object.keys(n).sort();
+}
+function bcProductCard(code, product, related, how) {
+  var items = S.samples.filter(function (s) { return s.product === product; });
+  items.sort(function (a, b) { return TYPES.indexOf(a.type) - TYPES.indexOf(b.type); });
+  var h = '<div class="bcHit"><div style="color:var(--ok);font-weight:bold">✔ 확인된 제품' + (related ? ' <span class="badge">박스·낱개 관련 바코드</span>' : '') + '</div>' +
+    '<div class="pn">' + esc(product) + '</div><div class="bcCode">' + esc(code) + (how ? ' <span class="hint">(' + esc(how) + ')</span>' : '') + '</div>';
+  if (items.length) {
+    h += '<div class="hint" style="margin:10px 0 6px">검사할 포장자재를 누르면 바로 촬영합니다.</div>';
+    items.forEach(function (s) {
+      var d = S.done[s.id];
+      var st = d ? ' <span class="badge ' + (d.result === '합격' ? 'ok' : 'ng') + '">' + (d.result === '합격' ? '✔ 합격' : '✖ 불합격') + ' ' + esc(d.time) + '</span>' : '';
+      h += '<div class="item" style="margin-bottom:6px" onclick="bcInspect(\'' + s.id + '\')"><div class="th" id="bt_' + s.id + '" style="width:60px;height:60px;flex-basis:60px">' + (s.photoId ? '' : '사진<br>없음') + '</div>' +
+        '<div class="grow"><div class="nm">' + (TYPE_ICON[s.type] || '') + ' ' + esc(s.type) + st + '</div>' + (s.name !== s.product + ' ' + s.type ? '<div class="sub">' + esc(s.name) + '</div>' : '') + '</div>' +
+        '<span class="btn sky sm" style="flex:0 0 auto">📷 검사</span></div>';
+    });
+  } else h += '<div class="msg warn">이 제품은 사용 중인 한도견본이 없어 검사할 수 없습니다.</div>';
+  return h + '</div>';
+}
+function bcInspect(id) {
+  var nm = $('inspector').value.trim();
+  if (!nm) {
+    toast('처음 화면 맨 위에 검사자 이름을 먼저 입력해 주세요.', 3500);
+    goHome(); setTimeout(function () { $('inspector').focus(); }, 300);
+    return;
+  }
+  store('pm_inspector', nm);
+  openCam(id);
+}
+async function bcLink(code) {
+  var p = $('bcLinkSel').value;
+  if (!p) { toast('제품을 골라 주세요.'); return; }
+  var loc = bcLocal(); loc[code] = p; store('pm_bclocal', JSON.stringify(loc));
+  if (S.token) {
+    // 관리자 : 그 제품의 견본 하나(주상표 우선)에 바코드를 붙여 구글 시트에 저장
+    var cand = (S.admSamples || []).filter(function (s) { return s.product === p; });
+    cand.sort(function (a, b) { return TYPES.indexOf(a.type) - TYPES.indexOf(b.type); });
+    var s = cand[0];
+    if (s) {
+      busy(true, '바코드 저장 중…');
+      try {
+        var codes = codesOf(s); if (codes.indexOf(code) < 0) codes.push(code);
+        var d = { id: s.id, product: s.product, type: s.type, name: s.name, supplier: s.supplier, barcode: codes.join(','), note: buildNote(noteText(s.note), [], noteExcl(s.note)), active: s.active };
+        await run('saveSample', S.token, d, null);
+        S.admSamples = await run('adminSamples', S.token);
+        var chk = S.admSamples.filter(function (x) { return x.id === s.id; })[0] || {};
+        if (codesOf(chk).indexOf(code) < 0) {   // 시트 「바코드」 칸에 안 들어갔으면 비고 칸에 저장
+          d.note = buildNote(noteText(s.note), codes, noteExcl(s.note));
+          await run('saveSample', S.token, d, null);
+          S.admSamples = await run('adminSamples', S.token);
+          chk = S.admSamples.filter(function (x) { return x.id === s.id; })[0] || {};
+        }
+        metaFrom(S.admSamples);
+        toast(codesOf(chk).indexOf(code) >= 0
+          ? '바코드를 「' + p + ' ' + s.type + '」 견본에 등록했습니다.' : '※ 구글 시트에 바코드가 저장되지 않았습니다. 이 휴대폰에만 기억합니다.', 3500);
+      } catch (e) { toast('구글 시트 저장 실패 — 이 휴대폰에만 기억합니다.\n' + errText(e), 4500); }
+      finally { busy(false); }
+    }
+  } else toast('이 휴대폰에 연결해 두었습니다.', 2500);
+  bcLookup(code, '');
+}
+function bcRecentAdd(code, product) {
+  var a; try { a = JSON.parse(store('pm_bcrecent') || '[]'); } catch (e) { a = []; }
+  a = a.filter(function (x) { return x.c !== code; });
+  a.unshift({ c: code, p: product, t: today().slice(5) + ' ' + nowHM() });
+  store('pm_bcrecent', JSON.stringify(a.slice(0, 8)));
+  renderBcRecent();
+}
+function renderBcRecent() {
+  var a; try { a = JSON.parse(store('pm_bcrecent') || '[]'); } catch (e) { a = []; }
+  $('bcRecentCard').style.display = a.length ? 'block' : 'none';
+  $('bcRecent').innerHTML = a.map(function (x) {
+    return '<div class="item" style="padding:9px 12px" onclick="bcLookup(decodeURIComponent(\'' + jsq(x.c) + '\'),\'최근 기록\')"><div class="grow"><div class="nm" style="font-size:15px">' + (x.p ? esc(x.p) : '<span style="color:var(--ng)">미등록</span>') + '</div><div class="sub bcCode" style="font-size:13px">' + esc(x.c) + ' · ' + esc(x.t) + '</div></div><span>›</span></div>';
+  }).join('');
+}
+
+/* ---------- 바코드 스캔 카메라 ---------- */
+var BC = { on: false, det: null, loop: 0, last: '', lastAt: 0, hits: 0, target: 'find', cv: null, n: 0, torch: false };
+var BC_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'code_128', 'code_39', 'code_93', 'codabar', 'qr_code', 'data_matrix'];
+async function openBarcodeCam(target) {
+  BC.target = target || 'find';
+  if (NATIVE && typeof InspectNative.scanCode === 'function') {   // 휴대폰 설치 앱 : 구글 바코드 스캔 기능
+    var code = await nativeCode();
+    if (code) bcAccept(code);
+    return;
+  }
+  if (!('BarcodeDetector' in window)) { bcNoDetector(); return; }
+  try {
+    var sup = await BarcodeDetector.getSupportedFormats();
+    var f = BC_FORMATS.filter(function (x) { return sup.indexOf(x) >= 0; });
+    if (!f.length) { bcNoDetector(); return; }
+    BC.det = new BarcodeDetector({ formats: f });
+  } catch (e) { bcNoDetector(); return; }
+  $('bcTitle').textContent = BC.target === 'form' ? '견본 바코드 스캔' : '바코드 스캔';
+  $('bc').style.display = 'block'; navPush();
+  document.body.style.overflow = 'hidden';
+  bcStatus('카메라 켜는 중…');
+  $('bcGuide').classList.remove('hit');
+  BC.last = ''; BC.hits = 0; BC.n = 0;
+  try {
+    if (!(CAM.track && CAM.track.readyState === 'live')) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('카메라 사용 불가');
+      var stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 4096 }, height: { ideal: 3072 } } });
+      CAM.stream = stream; CAM.track = stream.getVideoTracks()[0];
+      $('camVideo').srcObject = stream;   // 검사 촬영 때도 그대로 사용 (허용 창 다시 안 뜨게)
+      store('pm_camok', '1');
+    }
+    var v = $('bcVideo'); v.srcObject = CAM.stream;
+    await v.play().catch(function () { });
+    try {
+      var cap = CAM.track.getCapabilities ? CAM.track.getCapabilities() : {};
+      if (cap.focusMode && cap.focusMode.indexOf('continuous') >= 0) CAM.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () { });
+      $('bcTorch').style.display = cap.torch ? 'block' : 'none';
+    } catch (e) { }
+    BC.on = true;
+    bcStatus('바코드를 네모 안에 비춰 주세요');
+    bcLoop(++BC.loop);
+  } catch (e) {
+    closeBarcodeCam();
+    var denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    bcMsgBox(denied
+      ? '카메라 사용이 <b>허용되지 않았습니다.</b><br>휴대폰 <b>설정 › 애플리케이션 › 크롬 › 권한 › 카메라</b>를 「앱 사용 중에만 허용」으로 바꾼 뒤 다시 눌러 주세요.<br>그동안은 바코드 숫자를 직접 입력해 찾을 수 있습니다.'
+      : '카메라를 켜지 못했습니다. 다른 앱이 카메라를 쓰고 있으면 닫고 다시 눌러 주세요.<br>그동안은 바코드 숫자를 직접 입력해 찾을 수 있습니다.');
+  }
+}
+/* 휴대폰 설치 앱의 구글 바코드 스캔 → 읽은 값 (취소하면 빈 값) */
+function nativeCode() {
+  return new Promise(function (res) {
+    window.__nativeCodeDone = function (st, val) {
+      window.__nativeCodeDone = null;
+      if (st === 'ok') {
+        var c = normCode(val);
+        if (!gtinOk(c)) { toast('바코드가 잘못 읽혔습니다. 다시 스캔해 주세요.', 3000); res(''); return; }
+        res(c); return;
+      }
+      if (st && st.indexOf('error:') === 0) toast('바코드 스캔을 시작하지 못했습니다.\n' + st.slice(6) + '\n숫자를 직접 입력해 주세요.', 4500);
+      res('');
+    };
+    try { InspectNative.scanCode(); } catch (e) { window.__nativeCodeDone = null; res(''); }
+  });
+}
+function bcNoDetector() {
+  if (NATIVE) {
+    bcMsgBox('카메라 바코드 스캔은 <b>새 휴대폰 앱(1.4 이상)</b>에서 됩니다. 카톡으로 받은 새 설치 파일로 업데이트해 주세요.<br>그동안은 바코드 숫자를 직접 입력해 찾을 수 있습니다.');
+    return;
+  }
+  bcMsgBox('이 휴대폰(브라우저)은 바코드 자동 읽기를 지원하지 않습니다.<br><b>크롬</b>으로 앱을 열면 사용할 수 있습니다. 그동안은 바코드 숫자를 직접 입력해 주세요.');
+}
+function bcMsgBox(html) {
+  if (BC.target === 'form') { toast(html.replace(/<br>/g, '\n').replace(/<[^>]+>/g, ''), 6000); return; }
+  $('bcResult').innerHTML = '<div class="msg warn">' + html + '</div>';
+  try { window.scrollTo(0, 0); } catch (e) { }
+}
+function bcStatus(t) { $('bcStatus').textContent = t; }
+function closeBarcodeCam() {
+  BC.on = false; BC.loop++;
+  if (CAM.track && BC.torch) { try { CAM.track.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) { } BC.torch = false; }
+  $('bcTorch').classList.remove('on');
+  try { $('bcVideo').pause(); } catch (e) { }
+  $('bcVideo').srcObject = null;   // 카메라 자체는 잠시 켜 둠 (다음 촬영 때 바로 켜지게)
+  $('bc').style.display = 'none';
+  document.body.style.overflow = '';
+}
+function bcToggleTorch() {
+  if (!CAM.track) return;
+  BC.torch = !BC.torch;
+  CAM.track.applyConstraints({ advanced: [{ torch: BC.torch }] }).catch(function () { });
+  $('bcTorch').style.background = BC.torch ? '#ffd54f' : '';
+  $('bcTorch').style.color = BC.torch ? '#000' : '';
+}
+function bcTypeIn() {
+  closeBarcodeCam();
+  var el = BC.target === 'form' ? $('smBarcode') : $('bcInput');
+  setTimeout(function () { el.focus(); try { el.scrollIntoView({ block: 'center' }); } catch (e) { } }, 80);
+}
+/* 화면의 네모 안(가운데)만 잘라서 읽기 → 빠르고, 주변 다른 바코드를 잘못 읽지 않음. 3번에 1번은 화면 전체도 읽음 */
+async function bcLoop(id) {
+  var v = $('bcVideo');
+  while (BC.on && id === BC.loop) {
+    var t0 = Date.now();
+    if (v.readyState >= 2 && v.videoWidth) {
+      try {
+        var vw = v.videoWidth, vh = v.videoHeight, full = (++BC.n % 3 === 0);
+        var sx = full ? 0 : vw * 0.06, sy = full ? 0 : vh * 0.26, sw = full ? vw : vw * 0.88, sh = full ? vh : vh * 0.48;
+        if (vh > vw && !full) { sy = vh * 0.3; sh = vh * 0.4; }   // 세로 화면
+        var sc = Math.min(1, 1400 / Math.max(sw, sh));
+        var cv = BC.cv || (BC.cv = document.createElement('canvas'));
+        cv.width = Math.round(sw * sc); cv.height = Math.round(sh * sc);
+        cv.getContext('2d').drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+        var res = await BC.det.detect(cv);
+        if (!(BC.on && id === BC.loop)) return;
+        var hit = res.map(function (r) { return normCode(r.rawValue); }).filter(function (c) { return c && gtinOk(c); })[0];
+        if (hit) {
+          // 같은 값이 두 번 연속 읽혀야 확정 (잘못 읽힘 방지)
+          if (hit === BC.last && Date.now() - BC.lastAt < 1500) BC.hits++; else BC.hits = 1;
+          BC.last = hit; BC.lastAt = Date.now();
+          $('bcGuide').classList.add('hit');
+          if (BC.hits >= 2) { bcAccept(hit); return; }
+          bcStatus('읽는 중… ' + hit);
+        } else if (Date.now() - BC.lastAt > 800) { $('bcGuide').classList.remove('hit'); if (BC.n % 10 === 0) bcStatus(BC.n > 60 ? '잘 안 읽히면 🔦 조명을 켜거나 조금 떨어져 비춰 주세요' : '바코드를 네모 안에 비춰 주세요'); }
+      } catch (e) { }
+    }
+    await sleep(Math.max(40, 140 - (Date.now() - t0)));
+  }
+}
+function bcBeep() {
+  try { if (navigator.vibrate) navigator.vibrate(90); } catch (e) { }
+  try {
+    var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    var ac = BC.ac || (BC.ac = new A()), o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = 1760; g.gain.value = 0.12; o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + 0.09);
+  } catch (e) { }
+}
+function bcAccept(code) {
+  bcBeep();
+  bcStatus('✔ ' + code);
+  setTimeout(function () {
+    closeBarcodeCam();
+    if (BC.target === 'form') {
+      var cs = parseCodes($('smBarcode').value);
+      if (cs.indexOf(code) >= 0) toast('이미 입력된 바코드입니다: ' + code);
+      else { cs.push(code); $('smBarcode').value = cs.join(', '); toast('바코드를 넣었습니다: ' + code + '\n[저장]을 눌러야 반영됩니다.', 3000); }
+      return;
+    }
+    $('bcInput').value = code;
+    bcLookup(code, '스캔');
+  }, 250);
+}
+
+/* ---------- 검사 제외 구역 지정 (견본 사진 위에 손가락으로 네모 그리기) ---------- */
+var EX = { img: null, rects: [], drag: null };
+async function openExclEditor() {
+  var src = S.smPhoto || (S.smEdit && S.smEdit.photoId ? await loadImg(S.smEdit.photoId).catch(function () { return ''; }) : '');
+  if (!src) { toast('먼저 한도견본 사진을 찍거나 골라 주세요.'); return; }
+  EX.img = await srcToImage(src);
+  EX.rects = (S.smExcl || []).map(function (r) { return { x: r.x, y: r.y, w: r.w, h: r.h }; });
+  $('modalIn').innerHTML = '<h2 style="margin:0 0 6px;color:var(--navy)">🚫 검사 제외 구역</h2>' +
+    '<div class="hint" style="margin-bottom:8px">제조일자·LOT 번호가 찍히는 자리를 <b>손가락으로 끌어 네모</b>를 그리세요. 네모를 누르면 지워집니다. (최대 6곳)</div>' +
+    '<canvas id="exCv"></canvas>' +
+    '<div class="row" style="margin-top:10px"><button class="btn line" style="margin:0" onclick="EX.rects=[];exDraw()">모두 지우기</button><button class="btn" style="margin:0" onclick="exApply()">적용</button></div>' +
+    '<button class="btn line" onclick="closeModal()">취소</button>';
+  $('modal').style.display = 'block'; $('modal').scrollTop = 0; navPush();
+  var cv = $('exCv'), sc = Math.min(1, 1200 / Math.max(EX.img.width, EX.img.height));
+  cv.width = Math.round(EX.img.width * sc); cv.height = Math.round(EX.img.height * sc);
+  var pt = function (e) { var b = cv.getBoundingClientRect(), t = e.touches ? e.touches[0] || e.changedTouches[0] : e; return { x: clampi((t.clientX - b.left) / b.width, 0, 1), y: clampi((t.clientY - b.top) / b.height, 0, 1) }; };
+  var down = function (e) { e.preventDefault(); EX.drag = { a: pt(e), b: pt(e) }; };
+  var move = function (e) { if (!EX.drag) return; e.preventDefault(); EX.drag.b = pt(e); exDraw(); };
+  var up = function (e) {
+    if (!EX.drag) return; e.preventDefault();
+    var a = EX.drag.a, b = EX.drag.b; EX.drag = null;
+    var r = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+    if (r.w < 0.015 && r.h < 0.015) {   // 누르기만 함 → 그 자리 네모 지우기
+      for (var i = EX.rects.length - 1; i >= 0; i--) { var q = EX.rects[i]; if (a.x >= q.x && a.x <= q.x + q.w && a.y >= q.y && a.y <= q.y + q.h) { EX.rects.splice(i, 1); break; } }
+    } else if (r.w >= 0.015 && r.h >= 0.015) {
+      if (EX.rects.length >= 6) toast('제외 구역은 6곳까지 지정할 수 있습니다.'); else EX.rects.push(r);
+    }
+    exDraw();
+  };
+  cv.onmousedown = down; cv.onmousemove = move; cv.onmouseup = up;
+  cv.addEventListener('touchstart', down, { passive: false }); cv.addEventListener('touchmove', move, { passive: false }); cv.addEventListener('touchend', up, { passive: false });
+  exDraw();
+}
+function exDraw() {
+  var cv = $('exCv'); if (!cv) return;
+  var g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.drawImage(EX.img, 0, 0, W, H);
+  var all = EX.rects.slice();
+  if (EX.drag) { var a = EX.drag.a, b = EX.drag.b; all.push({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y), d: 1 }); }
+  all.forEach(function (r, k) { exRect(g, r.x * W, r.y * H, r.w * W, r.h * H, r.d ? '' : String(k + 1)); });
+}
+function exRect(g, x, y, w, h, label) {
+  g.save();
+  g.fillStyle = 'rgba(90,90,90,0.45)'; g.fillRect(x, y, w, h);
+  g.strokeStyle = '#ffb300'; g.lineWidth = Math.max(2, Math.round(g.canvas.width / 300)); g.setLineDash([8, 5]); g.strokeRect(x, y, w, h);
+  if (label) { g.setLineDash([]); g.fillStyle = '#ffb300'; g.font = 'bold ' + Math.max(14, Math.round(g.canvas.width / 40)) + 'px sans-serif'; g.fillText('제외 ' + label, x + 4, y + Math.max(16, Math.round(g.canvas.width / 36))); }
+  g.restore();
+}
+function exApply() {
+  S.smExcl = EX.rects.slice();
+  closeModal();
+  exCountTxt();
+  toast(S.smExcl.length ? '제외 구역 ' + S.smExcl.length + '곳을 지정했습니다.\n[저장]을 눌러야 반영됩니다.' : '제외 구역을 모두 지웠습니다.\n[저장]을 눌러야 반영됩니다.', 3000);
+}
+function exCountTxt() { $('exCount').textContent = S.smExcl && S.smExcl.length ? '(' + S.smExcl.length + '곳 지정됨)' : '(지정 안 함)'; }
+/* 비교할 때 : 입고품 사진의 제외 구역을 투명하게 → 그 부분은 비교하지 않음 */
+function applyExcl(B, W, H, rects, sq, sw, sh) {
+  if (!rects || !rects.length) return B;
+  var o = new Uint8ClampedArray(B);
+  if (sq && sw && sh) {
+    // 비교 때 견본 테두리를 따로 맞춘 경우 : 비교 그림의 각 점이 견본 사진 어디인지 계산해서 제외
+    var h = solveHomography(cornersOf(W, H), sq);
+    if (!h) return B;
+    for (var yy = 0; yy < H; yy++) for (var xx = 0; xx < W; xx++) {
+      var u = xx + 0.5, v = yy + 0.5, w = h[6] * u + h[7] * v + 1;
+      var nx = (h[0] * u + h[1] * v + h[2]) / w / sw, ny = (h[3] * u + h[4] * v + h[5]) / w / sh;
+      for (var k = 0; k < rects.length; k++) { var r = rects[k]; if (nx >= r.x && nx <= r.x + r.w && ny >= r.y && ny <= r.y + r.h) { o[(yy * W + xx) * 4 + 3] = 0; break; } }
+    }
+    return o;
+  }
+  rects.forEach(function (r) {
+    var x0 = Math.floor(r.x * W), y0 = Math.floor(r.y * H), x1 = Math.min(W, Math.ceil((r.x + r.w) * W)), y1 = Math.min(H, Math.ceil((r.y + r.h) * H));
+    for (var y = Math.max(0, y0); y < y1; y++) for (var x = Math.max(0, x0); x < x1; x++) o[(y * W + x) * 4 + 3] = 0;
+  });
+  return o;
+}
+
 function navGo(t) {
   if (t === 'home') goHome();
+  else if (t === 'barcode') openBarcodePage();
   else if (t === 'logs') { S.history = ['pg-home']; openLogs(); }
   else { S.history = ['pg-home']; openAdmin(); }
 }
@@ -3528,7 +4048,7 @@ async function openAdmin() {
   $('admPw').value = ''; show('pg-login');
 }
 function adminEnter(r) {
-  S.token = r.token; S.admSamples = r.samples || [];
+  S.token = r.token; S.admSamples = r.samples || []; metaFrom(S.admSamples);
   store('pm_adm', r.token);
   $('setMail').value = r.mail || ''; $('setFactory').value = r.factory || '';
   monthOptions('repMonth'); msg('repMsg');
@@ -3621,7 +4141,7 @@ function renderAdmin() {
   }).join('');
   var q = $('admSearch').value.trim().toLowerCase();
   var list = S.admSamples.filter(function (s) {
-    if (q && (s.product + ' ' + s.name).toLowerCase().indexOf(q) < 0) return false;
+    if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return false;
     if (S.admType === '미사용') return !s.active;
     if (S.admType === '사진 없음') return !s.photoId;
     return S.admType === '전체' || s.type === S.admType;
@@ -3632,7 +4152,7 @@ function renderAdmin() {
     if (s.type !== last) { html += '<div style="font-weight:bold;color:var(--navy);margin:14px 2px 6px">' + (TYPE_ICON[s.type] || '') + ' ' + esc(s.type) + '</div>'; last = s.type; }
     html += '<div class="item" onclick="openSampleForm(\'' + s.id + '\')"><span class="badge ' + (s.active ? '' : 'gray') + '">' + esc(s.type) + '</span>' +
       '<div class="grow"><div class="nm">' + esc(s.product) + (s.active ? '' : ' <span class="badge gray">미사용</span>') + '</div>' +
-      '<div class="sub">' + esc(s.id) + ' · ' + esc(s.supplier || '-') + (s.photoId ? '' : ' · <b style="color:var(--ng)">사진 없음</b>') + '</div></div><span>›</span></div>';
+      '<div class="sub">' + esc(s.id) + ' · ' + esc(s.supplier || '-') + (s.photoId ? '' : ' · <b style="color:var(--ng)">사진 없음</b>') + (codesOf(s).length ? ' · <span class="bcCode" style="font-size:12px">▥ ' + esc(codesOf(s).join(', ')) + '</span>' : '') + (noteExcl(s.note).length ? ' · 제외 ' + noteExcl(s.note).length + '곳' : '') + '</div></div><span>›</span></div>';
   });
   $('admList').innerHTML = html;
 }
@@ -3645,7 +4165,9 @@ function openSampleForm(id) {
   $('smProduct').value = s ? s.product : '';
   $('smType').value = s ? s.type : (TYPES.indexOf(S.admType) >= 0 ? S.admType : '');
   $('smName').value = s && s.name !== (s.product + ' ' + s.type) ? s.name : '';
-  $('smSupplier').value = s ? s.supplier : ''; $('smNote').value = s ? s.note : '';
+  $('smSupplier').value = s ? s.supplier : ''; $('smNote').value = s ? noteText(s.note) : '';
+  $('smBarcode').value = s ? codesOf(s).join(', ') : '';
+  S.smExcl = s ? noteExcl(s.note) : []; exCountTxt();
   $('smActive').checked = s ? s.active : true;
   $('smDelBtn').style.display = s ? 'block' : 'none';
   $('smCropBtn').style.display = s && s.photoId ? 'block' : 'none';
@@ -3710,8 +4232,13 @@ async function cropSamplePhoto() {
 async function saveSample() {
   var d = {
     id: S.smEdit ? S.smEdit.id : '', product: $('smProduct').value.trim(), type: $('smType').value, name: $('smName').value.trim(),
-    supplier: $('smSupplier').value.trim(), note: $('smNote').value.trim(), active: $('smActive').checked
+    supplier: $('smSupplier').value.trim(), note: '', active: $('smActive').checked
   };
+  var smCodes = parseCodes($('smBarcode').value);
+  var badCode = smCodes.filter(function (c) { return !gtinOk(c); })[0];
+  if (badCode) { toast('바코드 숫자가 맞지 않습니다: ' + badCode + '\n다시 스캔하거나 숫자를 확인해 주세요.', 4000); return; }
+  d.barcode = smCodes.join(',');
+  d.note = buildNote(noteText($('smNote').value), [], S.smExcl || []);
   if (!d.product) { toast('제품명을 입력해 주세요.'); return; }
   if (!d.type) { toast('포장자재 종류를 선택해 주세요.'); return; }
   if (!S.smPhoto && !(S.smEdit && S.smEdit.photoId)) { if (!confirmLike('견본 사진 없이 저장할까요?\n(사진이 없으면 자동 비교를 할 수 없습니다)')) return; }
@@ -3720,6 +4247,19 @@ async function saveSample() {
     var r = await run('saveSample', S.token, d, S.smPhoto);
     if (S.smEdit && S.smPhoto) { delete S.imgCache[S.smEdit.photoId]; delete S.sampleQuad[S.smEdit.id]; delete S.hist[S.smEdit.id]; }
     S.admSamples = await run('adminSamples', S.token);
+    // 바코드·제외 구역이 구글 시트에 그대로 저장되었는지 확인
+    var svId = (r && r.id) || d.id;
+    var findSv = function () { return S.admSamples.filter(function (x) { return svId ? x.id === svId : (x.product === d.product && x.type === d.type); })[0]; };
+    var sv = findSv();
+    var same = function (a, b) { return a.slice().sort().join(',') === b.slice().sort().join(','); };
+    if (sv && !same(codesOf(sv), smCodes)) {
+      // 시트 「바코드」 칸에 저장되지 않으면 비고 칸에 함께 저장 (사진은 다시 보내지 않음)
+      d.id = sv.id; d.note = buildNote(noteText($('smNote').value), smCodes, S.smExcl || []);
+      await run('saveSample', S.token, d, null);
+      S.admSamples = await run('adminSamples', S.token); sv = findSv();
+    }
+    metaFrom(S.admSamples);
+    if (sv && (smCodes.length || (S.smExcl || []).length) && (!same(codesOf(sv), smCodes) || noteExcl(sv.note).length !== (S.smExcl || []).length)) r = r || {}, r.warning = (r.warning ? r.warning + '\n' : '') + '바코드 또는 제외 구역이 구글 시트에 저장되지 않았습니다. 비고 내용을 줄여 다시 저장해 주세요.';
     await refreshSamples();
     renderTypeGrid();
     renderAdmin();
