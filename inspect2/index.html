@@ -152,7 +152,9 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #cam .calbum span { font-size:12px; margin-top:4px; }
   /* ----- 화면 크기에 맞춤 (휴대폰·PDA·태블릿) ----- */
   :root { --navh: calc(66px + env(safe-area-inset-bottom, 0px)); }
-  html { -webkit-text-size-adjust:100%; overflow-x:hidden; }
+  html, body { -webkit-text-size-adjust:100%; overflow-x:hidden; max-width:100%; }
+  main, .page, .card { max-width:100%; min-width:0; }
+  .card, .item, .grow, .msg { overflow-wrap:anywhere; word-break:break-word; }
   body { font-size:clamp(14px, 4vw, 17px); }
   header { padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; min-height:48px; }
   header h1 { font-size:clamp(15px, 4.4vw, 18px); }
@@ -253,8 +255,8 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #bc .cbot { position:absolute; left:0; right:0; bottom:0; padding:18px 16px calc(22px + env(safe-area-inset-bottom,0px)); display:flex; gap:10px; z-index:2; background:linear-gradient(transparent,rgba(0,0,0,.75)); }
   #bc .cbot button { flex:1; border:0; border-radius:12px; padding:14px; font-size:16px; font-weight:bold; background:rgba(255,255,255,.92); color:var(--navy); }
   .bcHit { background:#fff; border:2px solid var(--ok); border-radius:12px; padding:12px; margin-bottom:10px; }
-  .bcHit .pn { font-size:19px; font-weight:bold; color:var(--navy); margin:4px 0 2px; }
-  .bcCode { font-family:monospace; font-size:15px; letter-spacing:1px; color:#333; }
+  .bcHit .pn { font-size:19px; font-weight:bold; color:var(--navy); margin:4px 0 2px; overflow-wrap:anywhere; }
+  .bcCode { font-family:monospace; font-size:15px; letter-spacing:1px; color:#333; word-break:break-all; overflow-wrap:anywhere; max-width:100%; }
   .bcMiss { background:#fff; border:2px solid var(--ng); border-radius:12px; padding:12px; margin-bottom:10px; }
   #exCv { width:100%; display:block; touch-action:none; border:1px solid var(--line); border-radius:8px; background:#eee; }
   .chkline { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:15px; }
@@ -2218,7 +2220,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-38';
+var APP_VER = '12.16-39';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3310,7 +3312,7 @@ var TAG_BC = /\s*\[바코드:([^\]]*)\]/, TAG_EX = /\s*\[제외:([^\]]*)\]/;
 function noteText(note) { return String(note || '').replace(TAG_BC, '').replace(TAG_EX, '').replace(TAG_PS, '').trim(); }
 function parseCodes(txt) {
   var out = [];
-  String(txt || '').split(/[,\s/;]+/).forEach(function (c) { c = normCode(c); if (c && out.indexOf(c) < 0) out.push(c); });
+  String(txt || '').split(/[,\s;]+/).forEach(function (c) { c = normCode(c); if (c && out.indexOf(c) < 0) out.push(c); });
   return out;
 }
 function noteCodes(note) { var m = TAG_BC.exec(String(note || '')); return m ? parseCodes(m[1]) : []; }
