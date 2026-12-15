@@ -262,7 +262,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 <body>
 <header>
   <button class="back" id="backBtn" onclick="goBack()">‹</button>
-  <h1 id="title">입고·제품확인 검사</h1>
+  <h1 id="title">포장재 입고검사 · 제품확인 검사</h1>
   <div class="fac" id="fac"></div>
 </header>
 
@@ -429,7 +429,8 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 
   <!-- ===== 관리자 ===== -->
   <section class="page" id="pg-admin">
-    <button class="btn sky" onclick="openSampleForm(null)">＋ 새 한도견본 등록</button>
+    <div class="tabs" id="admKind" style="margin-bottom:10px"></div>
+    <button class="btn sky" id="admNewBtn" onclick="openSampleForm(null)">＋ 새 한도견본 등록</button>
     <input id="admSearch" placeholder="제품명으로 찾기" oninput="renderAdmin()" style="margin-top:10px">
     <div class="tabs" id="admTabs"></div>
     <div id="admList"></div>
@@ -463,7 +464,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <label class="f" style="margin-top:0">제품명</label>
       <input id="smProduct" list="prodNames" maxlength="80" placeholder="예) 참이슬 후레쉬 360ml">
       <datalist id="prodNames"></datalist>
-      <label class="f">포장자재 종류</label>
+      <label class="f" id="smTypeLbl">포장자재 종류</label>
       <select id="smType"><option value="">선택하세요</option><option>주상표</option><option>보조상표</option><option>지박스</option><option>왕관</option><option>기타</option></select>
       <label class="f">품목명 <span class="hint">(비우면 「제품명 + 구분」으로 저장)</span></label>
       <input id="smName" maxlength="80" placeholder="예) 참이슬 후레쉬 360ml 주상표 (2026 개정)">
@@ -488,7 +489,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <button class="btn line" id="smCropBtn" onclick="cropSamplePhoto()" style="display:none">✂ 견본 테두리 다시 맞추기</button>
       <div class="msg info">자동 비교가 정확하려면 <b>견본 사진에 견본만 꽉 차게</b> 나와야 합니다. 바탕이 같이 찍혔으면 [견본 테두리 다시 맞추기]를 눌러 주세요.</div>
     </div>
-    <div class="card">
+    <div class="card" id="smExclCard">
       <h2>검사 제외 구역 <span class="hint" id="exCount"></span></h2>
       <div class="hint">제조일자·LOT 번호처럼 <b>입고될 때마다 바뀌는 인쇄 부분</b>을 네모로 지정하면, 그 부분은 비교하지 않아 정상품이 불합격으로 나오지 않습니다.</div>
       <button class="btn line" onclick="openExclEditor()">🚫 제외 구역 지정하기</button>
@@ -1767,7 +1768,14 @@ var CORE_SRC = "/* ======================= \uc774\ubbf8\uc9c0 \ube44\uad50 \uacc
 
 /* ======================= 기본 값 ======================= */
 var TYPES = ['주상표', '보조상표', '지박스', '왕관', '기타'];
-var TYPE_ICON = { '주상표': '🏷️', '보조상표': '🔖', '지박스': '📦', '왕관': '👑', '기타': '🧩' };
+var TYPE_ICON = { '주상표': '🏷️', '보조상표': '🔖', '지박스': '📦', '왕관': '👑', '기타': '🧩', '제품 지박스': '📦', '제품 상표': '🏷️' };
+/* 제품 견본 (제품확인 검사용) : 구분 「제품 지박스」「제품 상표」
+   (구글 시트가 이 구분을 받지 않으면 「기타」로 저장하고 비고에 [제품견본:지박스] 표시) */
+var PROD_TYPES = ['제품 지박스', '제품 상표'];
+var TAG_PS = /\s*\[제품견본:([^\]]*)\]/;
+function isProdSample(s) { return !!s && (PROD_TYPES.indexOf(s.type) >= 0 || TAG_PS.test(String(s.note || ''))); }
+function prodKind(s) { if (PROD_TYPES.indexOf(s.type) >= 0) return s.type.replace('제품 ', ''); var m = TAG_PS.exec(String(s.note || '')); return m ? m[1] : ''; }
+function showType(s) { return isProdSample(s) ? '제품 ' + prodKind(s) : s.type; }
 var S = {
   factory: '', samples: [], type: '', sel: null, hist: {}, queue: [], queueErr: '', matchList: [], matchShown: false, preload: null,
   readCode: '', codeMethod: '', photo: null, photoCanvas: null, final: '',
@@ -1776,7 +1784,7 @@ var S = {
   smEdit: null, smPhoto: null, history: [], corner: null, cv: null, sampleQuad: {}
 };
 var PAGE_TITLE = {
-  'pg-main': '입고·제품확인 검사', 'pg-home': '포장재 입고검사', 'pg-pchk': '제품확인 검사', 'pg-pscan': '제품확인 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
+  'pg-main': '포장재 입고검사 · 제품확인 검사', 'pg-home': '포장재 입고검사', 'pg-pchk': '제품확인 검사', 'pg-pscan': '제품확인 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
   'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '한도견본 관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 확인'
 };
 
@@ -1856,7 +1864,7 @@ function show(id, noHistory) {
   if (cur && cur.id !== id && !noHistory && cur.id !== 'pg-corner') S.history.push(cur.id);
   if (cur && cur.id !== id && id !== 'pg-main' && !NAV.inBack) navPush();
   document.querySelectorAll('.page').forEach(function (p) { p.classList.toggle('on', p.id === id); });
-  $('title').textContent = PAGE_TITLE[id] || '입고·제품확인 검사';
+  $('title').textContent = PAGE_TITLE[id] || '포장재 입고검사 · 제품확인 검사';
   $('backBtn').style.display = id === 'pg-main' ? 'none' : 'inline';
   if (id !== 'pg-compare') stopBlink();
   var tab = (id === 'pg-main') ? 'main' : (id === 'pg-logs') ? 'logs' : (id === 'pg-barcode' || id === 'pg-pchk' || id === 'pg-pscan') ? 'pchk' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
@@ -2169,8 +2177,8 @@ async function refreshSamples() {
 /* ======================= ① 종류 → ② 제품명 → ③ 촬영 ======================= */
 function renderTypeGrid() {
   $('typeGrid').innerHTML = TYPES.map(function (t) {
-    var n = S.samples.filter(function (s) { return s.type === t; }).length;
-    var d = S.samples.filter(function (s) { return s.type === t && S.done[s.id]; }).length;
+    var n = S.samples.filter(function (s) { return s.type === t && !isProdSample(s); }).length;
+    var d = S.samples.filter(function (s) { return s.type === t && !isProdSample(s) && S.done[s.id]; }).length;
     return '<button onclick="openType(\'' + t + '\')"' + (n ? '' : ' style="opacity:.55"') + '><span class="ic">' + TYPE_ICON[t] + '</span>' + t +
       '<small>' + (n ? '제품 ' + n + '개' + (d ? ' · 오늘 ' + d + '건 검사' : '') : '견본 없음') + '</small></button>';
   }).join('');
@@ -2189,7 +2197,7 @@ function openType(t) {
 }
 function renderProducts() {
   var q = $('prodSearch').value.trim().toLowerCase();
-  var items = S.samples.filter(function (s) { return s.type === S.type && (!q || (s.product + ' ' + s.name).toLowerCase().indexOf(q) >= 0); });
+  var items = S.samples.filter(function (s) { return s.type === S.type && !isProdSample(s) && (!q || (s.product + ' ' + s.name).toLowerCase().indexOf(q) >= 0); });
   $('prodList').innerHTML = items.map(function (s) {
     var d = S.done[s.id];
     var st = d ? '<span class="badge ' + (d.result === '합격' ? 'ok' : 'ng') + '">' + (d.result === '합격' ? '✔ 합격' : '✖ 불합격') + ' ' + esc(d.time) + '</span>' : '';
@@ -2209,7 +2217,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-35';
+var APP_VER = '12.16-36';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3298,7 +3306,7 @@ async function resizeCmp(Lmax) {
 /* 바코드·제외 구역은 한도견본 「비고」 끝에 짧은 표시로 함께 저장 (구글 시트 쪽 코드를 바꾸지 않아도 되게)
    예) 2026년 12월 개정 견본 [바코드:8801234567890,18801234567897] [제외:.12,.80,.30,.08] */
 var TAG_BC = /\s*\[바코드:([^\]]*)\]/, TAG_EX = /\s*\[제외:([^\]]*)\]/;
-function noteText(note) { return String(note || '').replace(TAG_BC, '').replace(TAG_EX, '').trim(); }
+function noteText(note) { return String(note || '').replace(TAG_BC, '').replace(TAG_EX, '').replace(TAG_PS, '').trim(); }
 function parseCodes(txt) {
   var out = [];
   String(txt || '').split(/[,\s/;]+/).forEach(function (c) { c = normCode(c); if (c && out.indexOf(c) < 0) out.push(c); });
@@ -3445,7 +3453,7 @@ function bcProductNames() {
   return Object.keys(n).sort();
 }
 function bcProductCard(code, product, related, how) {
-  var items = S.samples.filter(function (s) { return s.product === product; });
+  var items = S.samples.filter(function (s) { return s.product === product && !isProdSample(s); });
   items.sort(function (a, b) { return TYPES.indexOf(a.type) - TYPES.indexOf(b.type); });
   var h = '<div class="bcHit"><div style="color:var(--ok);font-weight:bold">✔ 확인된 제품' + (related ? ' <span class="badge">박스·낱개 관련 바코드</span>' : '') + '</div>' +
     '<div class="pn">' + esc(product) + '</div><div class="bcCode">' + esc(code) + (how ? ' <span class="hint">(' + esc(how) + ')</span>' : '') + '</div>';
@@ -4297,6 +4305,7 @@ function logDetail(i) {
   if (r.resultPhotoId) h += '<div class="cmp" style="margin-top:12px"><div class="cap"><span style="color:var(--ng)">■ 자동 비교 결과 (왼쪽 견본 · 오른쪽 입고품)</span></div><div class="box" id="mdC"></div></div>';
   h += '<div class="cmp sample" style="margin-top:12px"><div class="cap"><span style="color:var(--sky)">■ 한도견본</span></div><div class="box" id="mdS"></div></div>';
   r.photoIds.forEach(function (p, k) { h += '<div class="cmp recv" style="margin-top:12px"><div class="cap"><span style="color:#e08a00">■ 입고품 사진</span></div><div class="box" id="mdR' + k + '"></div></div>'; });
+  h += '<div id="logDelBox"><button class="btn line" style="color:#c62828;border-color:#c62828;margin-top:14px" onclick="askDeleteLog(' + i + ')">🗑 이 검사 기록 삭제</button></div>';
   h += '<button class="btn line" onclick="closeModal()">닫기</button>';
   $('modalIn').innerHTML = h; $('modal').style.display = 'block'; $('modal').scrollTop = 0; navPush();
   if (r.resultPhotoId) fillImg('mdC', r.resultPhotoId);
@@ -4304,6 +4313,33 @@ function logDetail(i) {
   r.photoIds.forEach(function (p, k) { fillImg('mdR' + k, p, '사진 없음'); });
 }
 function closeModal() { $('modal').style.display = 'none'; }
+/* ---------- 검사 기록 삭제 (관리자만) ---------- */
+function askDeleteLog(i) {
+  var r = S.logs[i]; if (!r) return;
+  if (!S.token) {
+    $('logDelBox').innerHTML = '<div class="msg warn" style="margin-top:14px">검사 기록 삭제는 <b>관리자</b>만 할 수 있습니다. 아래 [견본관리]에서 관리자로 로그인한 뒤 다시 열어 주세요.</div>';
+    return;
+  }
+  $('logDelBox').innerHTML = '<div class="msg ng" style="margin-top:14px"><b>' + esc(r.id) + '</b> (' + esc(r.product || r.name) + ' · ' + esc(r.type) + ' · ' + esc(r.time) + ')<br>이 검사 기록을 삭제할까요? <b>되돌릴 수 없습니다.</b></div>' +
+    '<div class="row"><button class="btn line" style="margin:0" onclick="logDetail(' + i + ')">취소</button><button class="btn" style="margin:0;background:#c62828" onclick="doDeleteLog(' + i + ')">삭제</button></div>';
+  setTimeout(function () { try { var m = $('modal'); m.scrollTop = m.scrollHeight; } catch (e) { } }, 30);
+}
+async function doDeleteLog(i) {
+  var r = S.logs[i]; if (!r) return;
+  busy(true, '검사 기록 삭제 중…');
+  try {
+    await run('deleteInspection', S.token, r.id);
+    closeModal();
+    S.logs.splice(i, 1);
+    renderLogs();
+    toast('삭제했습니다: ' + r.id, 2600);
+  } catch (e) {
+    var t = errText(e);
+    if (/deleteInspection|알 수 없|없는 기능|not a function|not defined|unknown/i.test(t)) t = '구글 시트 쪽에 「검사 기록 삭제」 기능이 아직 없습니다. 시트의 앱스 스크립트에 기능을 추가한 뒤 쓸 수 있습니다.';
+    $('logDelBox').innerHTML = '<div class="msg ng" style="margin-top:14px">' + esc(t) + '</div>';
+    if (/로그인|권한|token/i.test(t)) { S.token = null; store('pm_adm', ''); }
+  } finally { busy(false); }
+}
 
 /* ======================= 관리자 ======================= */
 async function openAdmin() {
@@ -4407,21 +4443,31 @@ function adminFail(e) {
   if (/로그인/.test(t)) { S.token = null; store('pm_adm', ''); S.history = []; show('pg-login', true); }
 }
 function renderAdmin() {
-  $('admTabs').innerHTML = ['전체'].concat(TYPES).concat(['미사용', '사진 없음']).map(function (t) {
+  var prod = S.admKind === '제품';
+  $('admKind').innerHTML = ['포장재', '제품'].map(function (k) {
+    return '<button class="' + ((S.admKind || '포장재') === k ? 'on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장재' ? '📦 포장재 한도견본' : '🔍 제품 견본') + '</button>';
+  }).join('');
+  $('admNewBtn').textContent = prod ? '＋ 새 제품 견본 등록' : '＋ 새 한도견본 등록';
+  var subs = prod ? ['전체', '지박스', '상표', '미사용', '사진 없음'] : ['전체'].concat(TYPES).concat(['미사용', '사진 없음']);
+  if (subs.indexOf(S.admType) < 0) S.admType = '전체';
+  $('admTabs').innerHTML = subs.map(function (t) {
     return '<button class="' + (S.admType === t ? 'on' : '') + '" onclick="S.admType=\'' + t + '\';renderAdmin()">' + t + '</button>';
   }).join('');
   var q = $('admSearch').value.trim().toLowerCase();
   var list = S.admSamples.filter(function (s) {
+    if (isProdSample(s) !== prod) return false;
     if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return false;
     if (S.admType === '미사용') return !s.active;
     if (S.admType === '사진 없음') return !s.photoId;
-    return S.admType === '전체' || s.type === S.admType;
+    return S.admType === '전체' || (prod ? prodKind(s) === S.admType : s.type === S.admType);
   });
-  if (!list.length) { $('admList').innerHTML = '<div class="empty">등록된 한도견본이 없습니다.</div>'; return; }
+  if (prod) list.sort(function (a, b) { return prodKind(a) < prodKind(b) ? -1 : prodKind(a) > prodKind(b) ? 1 : 0; });
+  if (!list.length) { $('admList').innerHTML = '<div class="empty">' + (prod ? '등록된 제품 견본이 없습니다.' : '등록된 한도견본이 없습니다.') + '</div>'; return; }
   var html = '', last = null;
   list.forEach(function (s) {
-    if (s.type !== last) { html += '<div style="font-weight:bold;color:var(--navy);margin:14px 2px 6px">' + (TYPE_ICON[s.type] || '') + ' ' + esc(s.type) + '</div>'; last = s.type; }
-    html += '<div class="item" onclick="openSampleForm(\'' + s.id + '\')"><span class="badge ' + (s.active ? '' : 'gray') + '">' + esc(s.type) + '</span>' +
+    var tp = showType(s);
+    if (tp !== last) { html += '<div style="font-weight:bold;color:var(--navy);margin:14px 2px 6px">' + (TYPE_ICON[tp] || '') + ' ' + esc(tp) + '</div>'; last = tp; }
+    html += '<div class="item" onclick="openSampleForm(\'' + s.id + '\')"><span class="badge ' + (s.active ? '' : 'gray') + '">' + esc(prod ? prodKind(s) : s.type) + '</span>' +
       '<div class="grow"><div class="nm">' + esc(s.product) + (s.active ? '' : ' <span class="badge gray">미사용</span>') + '</div>' +
       '<div class="sub">' + esc(s.id) + ' · ' + esc(s.supplier || '-') + (s.photoId ? '' : ' · <b style="color:var(--ng)">사진 없음</b>') + (codesOf(s).length ? ' · <span class="bcCode" style="font-size:12px">▥ ' + esc(codesOf(s).join(', ')) + '</span>' : '') + (noteExcl(s.note).length ? ' · 제외 ' + noteExcl(s.note).length + '곳' : '') + '</div></div><span>›</span></div>';
   });
@@ -4430,12 +4476,17 @@ function renderAdmin() {
 function openSampleForm(id) {
   var s = id ? S.admSamples.filter(function (x) { return x.id === id; })[0] : null;
   S.smEdit = s || null; S.smPhoto = null; S.smOrig = null;
-  $('smTitle').textContent = s ? '한도견본 수정 (' + s.id + ')' : '새 한도견본 등록';
+  S.smProd = s ? isProdSample(s) : S.admKind === '제품';
+  var kindName = S.smProd ? '제품 견본' : '한도견본';
+  $('smTitle').textContent = s ? kindName + ' 수정 (' + s.id + ')' : '새 ' + kindName + ' 등록';
+  $('smTypeLbl').textContent = S.smProd ? '제품 견본 종류' : '포장자재 종류';
+  $('smType').innerHTML = '<option value="">선택하세요</option>' + (S.smProd ? PROD_TYPES.map(function (t) { return '<option value="' + t + '">' + t.replace('제품 ', '') + '</option>'; }) : TYPES.map(function (t) { return '<option>' + t + '</option>'; })).join('');
+  $('smExclCard').style.display = S.smProd ? 'none' : 'block';
   var names = {}; S.admSamples.forEach(function (x) { names[x.product] = 1; });
   $('prodNames').innerHTML = Object.keys(names).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
   $('smProduct').value = s ? s.product : '';
-  $('smType').value = s ? s.type : (TYPES.indexOf(S.admType) >= 0 ? S.admType : '');
-  $('smName').value = s && s.name !== (s.product + ' ' + s.type) ? s.name : '';
+  $('smType').value = s ? (S.smProd ? '제품 ' + prodKind(s) : s.type) : (S.smProd ? (S.admType === '지박스' || S.admType === '상표' ? '제품 ' + S.admType : '') : (TYPES.indexOf(S.admType) >= 0 ? S.admType : ''));
+  $('smName').value = s && s.name !== (s.product + ' ' + s.type) && s.name !== (s.product + ' 제품 ' + prodKind(s)) ? s.name : '';
   $('smSupplier').value = s ? s.supplier : ''; $('smNote').value = s ? noteText(s.note) : '';
   $('smBarcode').value = s ? codesOf(s).join(', ') : '';
   S.smExcl = s ? noteExcl(s.note) : []; exCountTxt();
@@ -4511,21 +4562,38 @@ async function saveSample() {
   d.barcode = smCodes.join(',');
   d.note = buildNote(noteText($('smNote').value), [], S.smExcl || []);
   if (!d.product) { toast('제품명을 입력해 주세요.'); return; }
-  if (!d.type) { toast('포장자재 종류를 선택해 주세요.'); return; }
+  if (!d.type) { toast(S.smProd ? '제품 견본 종류(지박스·상표)를 선택해 주세요.' : '포장자재 종류를 선택해 주세요.'); return; }
+  var psKind = S.smProd ? d.type.replace('제품 ', '') : '';
+  // 예전에 「기타 + 표시」로 저장된 제품 견본은 계속 같은 방식으로
+  var psFallback = !!(S.smProd && S.smEdit && S.smEdit.type === '기타');
+  var noteFor = function (codes) { var n = buildNote(noteText($('smNote').value), codes, S.smProd ? [] : (S.smExcl || [])); return psFallback ? (n ? n + ' ' : '') + '[제품견본:' + psKind + ']' : n; };
+  if (S.smProd) { d.note = noteFor([]); if (psFallback) d.type = '기타'; if (!d.name) d.name = d.product + ' 제품 ' + psKind; }
   if (!S.smPhoto && !(S.smEdit && S.smEdit.photoId)) { if (!confirmLike('견본 사진 없이 저장할까요?\n(사진이 없으면 자동 비교를 할 수 없습니다)')) return; }
-  busy(true, '한도견본 저장 중…');
+  busy(true, (S.smProd ? '제품 견본' : '한도견본') + ' 저장 중…');
   try {
-    var r = await run('saveSample', S.token, d, S.smPhoto);
+    var r;
+    try { r = await run('saveSample', S.token, d, S.smPhoto); }
+    catch (e1) {
+      if (!S.smProd || psFallback || !/구분|종류|type/i.test(errText(e1))) throw e1;
+      // 구글 시트가 「제품 지박스」 같은 구분을 받지 않으면 「기타 + 제품견본 표시」로 저장
+      psFallback = true; d.type = '기타'; d.note = noteFor([]);
+      r = await run('saveSample', S.token, d, S.smPhoto);
+    }
     if (S.smEdit && S.smPhoto) { delete S.imgCache[S.smEdit.photoId]; delete S.sampleQuad[S.smEdit.id]; delete S.hist[S.smEdit.id]; }
     S.admSamples = await run('adminSamples', S.token);
     // 바코드·제외 구역이 구글 시트에 그대로 저장되었는지 확인
     var svId = (r && r.id) || d.id;
     var findSv = function () { return S.admSamples.filter(function (x) { return svId ? x.id === svId : (x.product === d.product && x.type === d.type); })[0]; };
     var sv = findSv();
+    if (S.smProd && sv && !isProdSample(sv)) {   // 구분이 다르게 저장된 경우 → 「기타 + 제품견본 표시」로 다시 저장
+      psFallback = true; d.id = sv.id; d.type = '기타'; d.note = noteFor(codesOf(sv).length ? [] : smCodes);
+      await run('saveSample', S.token, d, null);
+      S.admSamples = await run('adminSamples', S.token); sv = findSv();
+    }
     var same = function (a, b) { return a.slice().sort().join(',') === b.slice().sort().join(','); };
     if (sv && !same(codesOf(sv), smCodes)) {
       // 시트 「바코드」 칸에 저장되지 않으면 비고 칸에 함께 저장 (사진은 다시 보내지 않음)
-      d.id = sv.id; d.note = buildNote(noteText($('smNote').value), smCodes, S.smExcl || []);
+      d.id = sv.id; d.note = noteFor(smCodes);
       await run('saveSample', S.token, d, null);
       S.admSamples = await run('adminSamples', S.token); sv = findSv();
     }
