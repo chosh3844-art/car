@@ -236,7 +236,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .bcico { display:inline-block; width:26px; height:22px; background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 10px,transparent 10px 12px); border-radius:2px; vertical-align:middle; }
   #nav button span.bcico { color:#333; }
   #nav { transform:translateZ(0); will-change:transform; }
-  #nav button { font-size:14px; white-space:nowrap; letter-spacing:-.3px; padding:0 2px; }
+  #nav button { font-size:13px; line-height:1.15; white-space:nowrap; letter-spacing:-.3px; padding:0 2px; }
   #nav button span { font-size:22px; }
   #bc { position:fixed; left:0; top:0; width:100vw; height:100vh; height:100dvh; overflow:hidden; background:#000; z-index:86; display:none; }
   #bcVideo { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; }
@@ -262,7 +262,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 <body>
 <header>
   <button class="back" id="backBtn" onclick="goBack()">‹</button>
-  <h1 id="title">입고·제품 검사</h1>
+  <h1 id="title">입고·제품확인 검사</h1>
   <div class="fac" id="fac"></div>
 </header>
 
@@ -278,11 +278,11 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div class="mainmenu">
       <button class="mm-in" onclick="goHome()">
         <span class="ic">📦</span>
-        <span><span class="tt">포장자재 입고검사</span><span class="ds">주상표·보조상표·지박스·왕관을<br>한도견본 사진과 자동 비교</span></span>
+        <span><span class="tt">포장재 입고검사</span><span class="ds">주상표·보조상표·지박스·왕관을<br>한도견본 사진과 자동 비교</span></span>
       </button>
       <button class="mm-pd" onclick="openPchk()">
         <span class="ic">🔍</span>
-        <span><span class="tt">제품 검사</span><span class="ds">지박스·상표의 바코드·QR을 읽어<br>맞는 제품인지 확인</span></span>
+        <span><span class="tt">제품확인 검사</span><span class="ds">지박스·상표의 바코드·QR을 읽어<br>맞는 제품인지 확인</span></span>
       </button>
     </div>
     <div id="mainMsg"></div>
@@ -324,16 +324,16 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   <!-- ===== 제품 검사 메뉴 ===== -->
   <section class="page" id="pg-pchk">
     <div class="card">
-      <h2 style="font-size:18px">🔍 제품 검사 <span class="hint">(바코드·QR 겸용)</span></h2>
+      <h2 style="font-size:18px">🔍 제품확인 검사 <span class="hint">(바코드·QR 겸용)</span></h2>
       <div class="hint" style="margin:-4px 0 10px">기준 제품을 정한 뒤 바코드·QR을 연속으로 읽으면, 맞는 제품인지 바로 <b style="color:#1e9e5a">일치</b> / <b style="color:#d32f2f">불일치</b>로 알려 줍니다.</div>
       <div class="pmenu">
+        <button onclick="S.history=['pg-main','pg-pchk'];openBarcodePage(true)"><span class="ic"><span class="bcico" style="color:var(--navy)"></span></span><span><span class="tt">바코드로 확인 <span style="font-size:15px">(지박스·상표)</span></span><span class="ds">어떤 제품의 바코드인지만 알아보기</span></span></button>
         <button onclick="pchkStart('지박스')"><span class="ic">📦</span><span><span class="tt">지박스 검사</span><span class="ds">박스 바코드·QR이 생산 제품과 맞는지</span></span></button>
         <button onclick="pchkStart('상표')"><span class="ic">🏷️</span><span><span class="tt">상표 검사</span><span class="ds">병·캔 상표의 바코드·QR이 생산 제품과 맞는지</span></span></button>
-        <button onclick="S.history=['pg-main','pg-pchk'];openBarcodePage(true)"><span class="ic"><span class="bcico" style="color:var(--navy)"></span></span><span><span class="tt">바코드로 확인</span><span class="ds">어떤 제품의 바코드인지만 알아보기</span></span></button>
       </div>
     </div>
     <div class="card" id="pchkLogCard" style="display:none">
-      <h2>최근 제품 검사 <span class="hint">(이 휴대폰)</span></h2>
+      <h2>최근 제품확인 검사 <span class="hint">(이 휴대폰)</span></h2>
       <div id="pchkLog"></div>
     </div>
   </section>
@@ -500,8 +500,8 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 
 <nav id="nav">
   <button data-tab="main" onclick="navGo('main')"><span>🏠</span>처음</button>
-  <button data-tab="home" onclick="navGo('home')"><span>📦</span>입고검사</button>
-  <button data-tab="pchk" onclick="navGo('pchk')"><span>🔍</span>제품검사</button>
+  <button data-tab="home" onclick="navGo('home')"><span>📦</span>포장재<br>입고검사</button>
+  <button data-tab="pchk" onclick="navGo('pchk')"><span>🔍</span>제품확인<br>검사</button>
   <button data-tab="logs" onclick="navGo('logs')"><span>📋</span>기록</button>
   <button data-tab="admin" onclick="navGo('admin')"><span>🔒</span>견본관리</button>
 </nav>
@@ -1776,7 +1776,7 @@ var S = {
   smEdit: null, smPhoto: null, history: [], corner: null, cv: null, sampleQuad: {}
 };
 var PAGE_TITLE = {
-  'pg-main': '입고·제품 검사', 'pg-home': '포장자재 입고검사', 'pg-pchk': '제품 검사', 'pg-pscan': '제품 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
+  'pg-main': '입고·제품확인 검사', 'pg-home': '포장재 입고검사', 'pg-pchk': '제품확인 검사', 'pg-pscan': '제품확인 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
   'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '한도견본 관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 확인'
 };
 
@@ -1856,7 +1856,7 @@ function show(id, noHistory) {
   if (cur && cur.id !== id && !noHistory && cur.id !== 'pg-corner') S.history.push(cur.id);
   if (cur && cur.id !== id && id !== 'pg-main' && !NAV.inBack) navPush();
   document.querySelectorAll('.page').forEach(function (p) { p.classList.toggle('on', p.id === id); });
-  $('title').textContent = PAGE_TITLE[id] || '입고·제품 검사';
+  $('title').textContent = PAGE_TITLE[id] || '입고·제품확인 검사';
   $('backBtn').style.display = id === 'pg-main' ? 'none' : 'inline';
   if (id !== 'pg-compare') stopBlink();
   var tab = (id === 'pg-main') ? 'main' : (id === 'pg-logs') ? 'logs' : (id === 'pg-barcode' || id === 'pg-pchk' || id === 'pg-pscan') ? 'pchk' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
@@ -2137,7 +2137,7 @@ async function init() {
   $('inspector').addEventListener('change', function () { store('pm_inspector', $('inspector').value.trim()); });
   loadDone();
   cornerInit();
-  document.querySelector('#nav button[data-tab="home"]').classList.add('on');
+  document.querySelector('#nav button[data-tab="main"]').classList.add('on');
   navInit();
   var embedded = (typeof INIT_DATA !== 'undefined' && INIT_DATA) ? INIT_DATA : null;
   if (!embedded) busy(true, '자료 불러오는 중…');
@@ -2209,7 +2209,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-34';
+var APP_VER = '12.16-35';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
