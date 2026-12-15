@@ -220,7 +220,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .pmenu .tt { font-size:19px; font-weight:bold; display:block; }
   .pmenu .ds { font-size:13px; color:var(--gray); display:block; margin-top:3px; }
   #pclPh { border-radius:10px; background:#eef1f5; border:1px solid var(--line); overflow:hidden; display:flex; align-items:center; justify-content:center; text-align:center; }
-  #pclPh img { width:100%; height:100%; object-fit:contain; background:#fff; }
+  #pclPh img { width:100%; height:auto; max-height:60vh; object-fit:contain; background:#fff; display:block; }
   .pcRef { background:#f3f7fc; border:1.5px solid var(--line); border-radius:12px; padding:12px; }
   .pcRef .pn { font-size:19px; font-weight:bold; color:var(--navy); }
   .pcBig { border-radius:16px; padding:18px 14px; text-align:center; color:#fff; margin:10px 0; }
@@ -2297,7 +2297,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-40';
+var APP_VER = '12.16-41';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -4030,14 +4030,13 @@ function renderPchkLog() {
   var x; try { x = JSON.parse(store('pm_bclast') || 'null'); } catch (e) { x = null; }
   $('pchkLogCard').style.display = x ? 'block' : 'none';
   if (!x) return;
-  $('pchkLog').innerHTML = '<div style="display:flex;gap:12px;align-items:flex-start">' +
-    '<div class="th" id="pclPh" style="width:110px;height:110px;flex:0 0 110px" onclick="if(this.querySelector(\'img\'))zoom(this.querySelector(\'img\').src)">' + (x.ph ? '<span class="hint">사진 불러오는 중…</span>' : '<span class="hint">사진<br>없음</span>') + '</div>' +
-    '<div style="flex:1;min-width:0">' +
-      (x.p ? '<div style="color:var(--ok);font-weight:bold">✔ 확인된 제품</div><div style="font-size:18px;font-weight:bold;color:var(--navy);margin:2px 0">' + esc(x.p) + '</div>'
-           : '<div style="color:var(--ng);font-weight:bold">❓ 등록되지 않은 바코드</div>') +
-      '<div class="bcCode" style="font-size:14px;word-break:break-all">' + esc(x.c) + '</div>' +
-      '<div class="hint" style="margin-top:4px">' + esc(x.t) + (x.who ? ' · ' + esc(x.who) : '') + (x.ty ? '<br>사진: ' + esc(x.ty) + ' 견본' : '') + '</div>' +
-    '</div></div>';
+  var kind = String(x.ty || '').replace('제품 ', '');
+  $('pchkLog').innerHTML =
+    (x.p ? '<div style="color:var(--ok);font-weight:bold">✔ 확인된 제품' + (kind ? ' (' + esc(kind) + ')' : '') + '</div><div style="font-size:18px;font-weight:bold;color:var(--navy);margin:2px 0;overflow-wrap:anywhere">' + esc(x.p) + '</div>'
+         : '<div style="color:var(--ng);font-weight:bold">❓ 등록되지 않은 바코드</div>') +
+    '<div class="bcCode" style="font-size:14px">' + esc(x.c) + '</div>' +
+    '<div class="hint" style="margin-top:4px">' + esc(x.t) + (x.who ? ' · ' + esc(x.who) : '') + '</div>' +
+    (x.ph ? '<div id="pclPh" style="margin-top:10px;min-height:120px" onclick="if(this.querySelector(\'img\'))zoom(this.querySelector(\'img\').src)"><span class="hint">사진 불러오는 중…</span></div>' : '');
   if (x.ph) thumbInto('pclPh', x.ph).then(function () { var el = $('pclPh'); if (el && !el.querySelector('img')) el.innerHTML = '<span class="hint">사진을 불러오지 못했습니다</span>'; });
 }
 function renderPchkLogOld() {
