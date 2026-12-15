@@ -110,9 +110,8 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #busyTxt { white-space:pre-line; line-height:1.5; }
   @keyframes r { to { transform:rotate(360deg); } }
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:12px 18px; border-radius:10px; font-size:15px; z-index:120; display:none; max-width:90%; text-align:center; line-height:1.5; white-space:pre-line; }
-  #zoom { position:fixed; inset:0; background:#000; z-index:110; display:none; overflow:auto; }
-  #zoom img { width:100%; display:block; margin:auto; }
-  #zoom img.x2 { width:250%; max-width:none; }
+  #zoom { position:fixed; inset:0; background:#000; z-index:110; display:none; overflow:hidden; touch-action:none; -webkit-user-select:none; user-select:none; }
+  #zoom img { position:absolute; left:0; top:0; max-width:none; transform-origin:0 0; will-change:transform; -webkit-user-drag:none; pointer-events:none; }
   #zoom .close { position:fixed; top:12px; right:12px; background:rgba(255,255,255,.9); border:0; border-radius:20px; padding:9px 16px; font-size:15px; font-weight:bold; z-index:111; }
   #zoom .zh { position:fixed; bottom:14px; left:0; right:0; text-align:center; color:#ccc; font-size:13px; }
   #modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:90; display:none; overflow:auto; padding:20px 12px; }
@@ -557,7 +556,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 </div>
 <div id="busy"><div><div class="sp"></div><span id="busyTxt">처리 중…</span></div></div>
 <div id="toast"></div>
-<div id="zoom" onclick="zoomToggle(event)"><button class="close" onclick="closeZoom(event)">닫기 ✕</button><img id="zoomImg" alt=""><div class="zh">사진을 누르면 확대/축소됩니다</div></div>
+<div id="zoom"><img id="zoomImg" alt=""><button class="close" onclick="closeZoom(event)">닫기 ✕</button><div class="zh">손가락 두 개로 벌리면 확대 · 오므리면 축소 · 두 번 누르면 크게/원래대로</div></div>
 <div id="modal" onclick="if(event.target===this)closeModal()"><div class="in" id="modalIn"></div></div>
 
 <script>var INIT_DATA = null;</script>
@@ -1918,7 +1917,7 @@ function handleBack() {
   if ($('exitDlg').style.display === 'flex') { exitCancel(); return; }
   if ($('askDlg').style.display === 'flex') { askDlgEnd(false, true); return; }
   if ($('delDlg').style.display === 'flex') { closeDelDlg(); return; }
-  if ($('zoom').style.display === 'block') { $('zoom').style.display = 'none'; return; }
+  if ($('zoom').style.display === 'block') { closeZoom(); return; }
   if ($('modal').style.display === 'block') { closeModal(); return; }
   if ($('cam').style.display === 'block') { closeCam(); return; }
   if ($('bc').style.display === 'block') { closeBarcodeCam(); return; }
@@ -2088,9 +2087,87 @@ async function preloadSamples() {
     } catch (e) { }
   }
 }
-function zoom(src) { if (!src) return; $('zoomImg').src = src; $('zoomImg').classList.remove('x2'); $('zoom').style.display = 'block'; navPush(); }
-function zoomToggle(e) { if (e.target.id === 'zoomImg') e.target.classList.toggle('x2'); }
-function closeZoom(e) { e.stopPropagation(); $('zoom').style.display = 'none'; }
+/* ---------- 사진 크게 보기 : 두 손가락 확대·축소, 한 손가락 이동, 두 번 눌러 확대 ---------- */
+var ZM = { s: 1, x: 0, y: 0, fit: 1, w: 0, h: 0, pts: {}, start: null, lastTap: 0 };
+function zoom(src) {
+  if (!src) return;
+  var im = $('zoomImg');
+  im.onload = function () { ZM.w = im.naturalWidth; ZM.h = im.naturalHeight; zmFit(); };
+  im.src = src;
+  $('zoom').style.display = 'block'; navPush();
+  if (im.complete && im.naturalWidth) { ZM.w = im.naturalWidth; ZM.h = im.naturalHeight; zmFit(); }
+}
+function zmFit() {
+  var W = innerWidth, H = innerHeight;
+  if (!ZM.w) return;
+  ZM.fit = Math.min(W / ZM.w, H / ZM.h);
+  ZM.s = ZM.fit; ZM.x = (W - ZM.w * ZM.s) / 2; ZM.y = (H - ZM.h * ZM.s) / 2;
+  zmApply();
+}
+function zmClamp() {
+  var W = innerWidth, H = innerHeight;
+  ZM.s = clampi(ZM.s, ZM.fit, ZM.fit * 8);
+  var w = ZM.w * ZM.s, h = ZM.h * ZM.s;
+  ZM.x = w <= W ? (W - w) / 2 : clampi(ZM.x, W - w, 0);
+  ZM.y = h <= H ? (H - h) / 2 : clampi(ZM.y, H - h, 0);
+}
+function zmApply() {
+  zmClamp();
+  var im = $('zoomImg');
+  im.style.width = ZM.w + 'px'; im.style.height = ZM.h + 'px';
+  im.style.transform = 'translate(' + ZM.x + 'px,' + ZM.y + 'px) scale(' + ZM.s + ')';
+}
+function zmScaleAt(ns, cx, cy) {   // (cx, cy) 지점을 중심으로 확대·축소
+  ns = clampi(ns, ZM.fit, ZM.fit * 8);
+  ZM.x = cx - (cx - ZM.x) * ns / ZM.s; ZM.y = cy - (cy - ZM.y) * ns / ZM.s; ZM.s = ns;
+  zmApply();
+}
+(function () {
+  var z = document.getElementById('zoom'); if (!z) return;
+  var list = function () { return Object.keys(ZM.pts).map(function (k) { return ZM.pts[k]; }); };
+  var startGesture = function () {
+    var p = list();
+    if (p.length >= 2) {
+      var a = p[0], b = p[1];
+      ZM.start = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, s: ZM.s, x: ZM.x, y: ZM.y };
+    } else if (p.length === 1) {
+      ZM.start = { px: p[0].x, py: p[0].y, x: ZM.x, y: ZM.y, one: true };
+    } else ZM.start = null;
+  };
+  z.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('.close')) return;
+    e.preventDefault();
+    try { z.setPointerCapture(e.pointerId); } catch (er) { }
+    ZM.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (Object.keys(ZM.pts).length === 1) {   // 두 번 눌러 확대 / 원래대로
+      var now = Date.now();
+      if (now - ZM.lastTap < 300) { if (ZM.s > ZM.fit * 1.05) zmFit(); else zmScaleAt(ZM.fit * 2.5, e.clientX, e.clientY); ZM.lastTap = 0; }
+      else ZM.lastTap = now;
+    }
+    startGesture();
+  });
+  z.addEventListener('pointermove', function (e) {
+    if (!ZM.pts[e.pointerId] || !ZM.start) return;
+    e.preventDefault();
+    ZM.pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var p = list(), st = ZM.start;
+    if (p.length >= 2 && st.d) {
+      var a = p[0], b = p[1], d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      var ns = clampi(st.s * d / st.d, ZM.fit, ZM.fit * 8);
+      ZM.x = cx - (st.cx - st.x) * ns / st.s; ZM.y = cy - (st.cy - st.y) * ns / st.s; ZM.s = ns;
+      zmApply();
+    } else if (p.length === 1 && st.one) {
+      ZM.x = st.x + (p[0].x - st.px); ZM.y = st.y + (p[0].y - st.py);
+      if (Math.abs(p[0].x - st.px) + Math.abs(p[0].y - st.py) > 10) ZM.lastTap = 0;
+      zmApply();
+    }
+  }, { passive: false });
+  var up = function (e) { delete ZM.pts[e.pointerId]; startGesture(); };
+  z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+  z.addEventListener('wheel', function (e) { e.preventDefault(); zmScaleAt(ZM.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });   // PC 마우스 휠
+  window.addEventListener('resize', function () { if (z.style.display === 'block') zmFit(); });
+})();
+function closeZoom(e) { if (e) e.stopPropagation(); $('zoom').style.display = 'none'; ZM.pts = {}; ZM.start = null; }
 async function fillImg(boxId, photoId, emptyText) {
   var box = $(boxId);
   if (!box) return;
@@ -2220,7 +2297,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-39';
+var APP_VER = '12.16-40';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
