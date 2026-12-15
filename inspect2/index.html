@@ -478,17 +478,17 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
         <input id="smBarcode" inputmode="numeric" autocomplete="off" maxlength="120" placeholder="예) 8801234567890">
         <button class="btn sky sm" style="flex:0 0 auto" onclick="openBarcodeCam('form')">📷 스캔</button>
       </div>
-      <div class="chkline"><input type="checkbox" id="smActive" checked><label for="smActive">사용 중 (해제하면 검사 목록에서 숨김)</label></div>
+      <div class="chkline"><input type="checkbox" id="smActive" checked><label for="smActive" id="smActiveLbl">사용 중 (해제하면 검사 목록에서 숨김)</label></div>
     </div>
     <div class="card">
-      <h2>한도견본 사진</h2>
+      <h2 id="smPhTitle">한도견본 사진</h2>
       <div class="row">
         <button class="btn sky sm" onclick="openScanCam()">📷 스캔 촬영 (자동)</button>
         <button class="btn line sm" onclick="pickSamplePhoto(false)">🖼 앨범·파일에서 고르기</button>
       </div>
       <div class="cmp sample" style="margin-top:10px"><div class="box" id="smPhoto"><span class="hint">사진 없음</span></div></div>
       <button class="btn line" id="smCropBtn" onclick="cropSamplePhoto()" style="display:none">✂ 견본 테두리 다시 맞추기</button>
-      <div class="msg info">자동 비교가 정확하려면 <b>견본 사진에 견본만 꽉 차게</b> 나와야 합니다. 바탕이 같이 찍혔으면 [견본 테두리 다시 맞추기]를 눌러 주세요.</div>
+      <div class="msg info" id="smPhHint">자동 비교가 정확하려면 <b>견본 사진에 견본만 꽉 차게</b> 나와야 합니다. 바탕이 같이 찍혔으면 [견본 테두리 다시 맞추기]를 눌러 주세요.</div>
     </div>
     <div class="card" id="smExclCard">
       <h2>검사 제외 구역 <span class="hint" id="exCount"></span></h2>
@@ -2297,7 +2297,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-41';
+var APP_VER = '12.16-42';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -4588,6 +4588,9 @@ function openSampleForm(id) {
   $('smTypeLbl').textContent = S.smProd ? '제품 견본 종류' : '포장자재 종류';
   $('smType').innerHTML = '<option value="">선택하세요</option>' + (S.smProd ? PROD_TYPES.map(function (t) { return '<option value="' + t + '">' + t.replace('제품 ', '') + '</option>'; }) : TYPES.map(function (t) { return '<option>' + t + '</option>'; })).join('');
   $('smExclCard').style.display = S.smProd ? 'none' : 'block';
+  $('smPhTitle').textContent = S.smProd ? '제품 견본 사진' : '한도견본 사진';
+  $('smPhHint').style.display = S.smProd ? 'none' : 'block';   // 자동 비교 안내는 포장재 한도견본에만
+  $('smActiveLbl').textContent = S.smProd ? '사용 중 (해제하면 바코드로 확인에서 빠짐)' : '사용 중 (해제하면 검사 목록에서 숨김)';
   var names = {}; S.admSamples.forEach(function (x) { names[x.product] = 1; });
   $('prodNames').innerHTML = Object.keys(names).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
   $('smProduct').value = s ? s.product : '';
