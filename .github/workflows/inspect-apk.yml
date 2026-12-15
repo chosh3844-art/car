@@ -1,0 +1,49 @@
+# 포장자재 입고검사 안드로이드 앱 설치 파일 자동 만들기
+# (inspect2/android 폴더가 바뀔 때만 실행 — 다른 앱에는 영향 없음)
+name: inspect-apk
+on:
+  push:
+    branches: [main]
+    paths: ['inspect2/android/**', '.github/workflows/inspect-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: inspect-apk
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: 설치 파일 만들기
+        id: build
+        run: |
+          set -o pipefail
+          gradle -p inspect2/android assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+      - name: 만든 결과 기록 (성공·실패 모두)
+        if: always()
+        run: |
+          mkdir -p /tmp/log && cp build.log /tmp/log/ 2>/dev/null || echo "기록 없음" > /tmp/log/build.log
+          echo "run=${{ github.run_number }} result=${{ steps.build.outcome }} sha=${{ github.sha }}" > /tmp/log/status.txt
+          cd /tmp/log && git init -q && git checkout -q -b inspect-apk-log && git add . \
+            && git -c user.name=inspect-bot -c user.email=inspect-bot@users.noreply.github.com commit -qm "기록 ${{ github.run_number }}" \
+            && git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" inspect-apk-log
+      - name: 설치 파일 올리기 (inspect2/app/inspect.apk)
+        if: steps.build.outcome == 'success'
+        run: |
+          mkdir -p inspect2/app
+          cp inspect2/android/app/build/outputs/apk/release/app-release.apk inspect2/app/inspect.apk
+          echo "${{ github.run_number }}" > inspect2/app/version.txt
+          git config user.name inspect-bot
+          git config user.email inspect-bot@users.noreply.github.com
+          git add inspect2/app/inspect.apk inspect2/app/version.txt
+          git commit -m "입고검사 안드로이드 앱 설치 파일 (만든 번호 ${{ github.run_number }})"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done

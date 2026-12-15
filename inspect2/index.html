@@ -231,6 +231,10 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     </div>
     <div class="queueBox"></div>
     <div id="homeMsg"></div>
+    <a id="apkBox" class="card" href="https://chosh3844-art.github.io/car/inspect2/app/inspect.apk" style="display:none;text-decoration:none;color:inherit;margin-top:10px;border:2px solid #1e8e3e">
+      <b style="color:#1e8e3e">📲 휴대폰 앱 설치하기 (안드로이드)</b><br>
+      <span class="hint">갤럭시 카메라처럼 모서리를 자동으로 빠르게 맞춰 찍습니다. 눌러서 받은 파일을 열어 설치하세요.</span>
+    </a>
     <div class="hint" style="text-align:center;margin-top:8px;opacity:.7">앱 버전 <span id="appVer"></span></div>
   </section>
 
@@ -1678,6 +1682,7 @@ function handleBack() {
 function exitCancel() { $('exitDlg').style.display = 'none'; navPush(); }
 function exitOk() {
   $('exitDlg').style.display = 'none';
+  if (NATIVE) { try { InspectNative.exitApp(); return; } catch (eN) { } }
   NAV.exiting = true;
   // ① 설치한 앱 창 닫기 (되는 휴대폰에서는 바로 닫힘)
   try { window.close(); } catch (e) { }
@@ -1879,7 +1884,8 @@ function tryReload() {
   }
 }
 async function init() {
-  $('appVer').textContent = APP_VER;
+  $('appVer').textContent = APP_VER + (NATIVE ? ' · 휴대폰 앱 ' + (function () { try { return InspectNative.version(); } catch (e) { return ''; } })() : '');
+  if (/Android/i.test(navigator.userAgent) && !NATIVE) $('apkBox').style.display = 'block';
   verWatch();
   CAM.auto = store('pm_auto') !== '0';
   (function () { if (store('pm_sensV') !== '2') { store('pm_sens', '70%'); store('pm_sensV', '2'); } })();   // 정밀도 설정을 권장값(70%)으로 한 번 다시 맞춤
@@ -1958,7 +1964,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.15-26';
+var APP_VER = '12.15-27';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -1967,6 +1973,11 @@ async function openCam(id) {
   if (!s) return;
   if (!s.photoId) { toast('이 제품은 한도견본 사진이 없어 비교할 수 없습니다.\n관리자에게 견본 사진 등록을 요청해 주세요.', 4500); return; }
   S.sel = s; S.type = s.type;
+  if (NATIVE) {   // 휴대폰 앱 : 구글 문서 스캔으로 찍기 (모서리 자동 맞춤)
+    var im1 = await nativeScan('입고품 촬영');
+    if (im1) { S.forceDiff = false; usePhoto(im1, { full: 1 }); }
+    return;
+  }
   $('cam').style.display = 'block'; navPush();
   document.body.style.overflow = 'hidden';
   $('camTitle').textContent = s.type + ' · ' + s.product;
@@ -2050,6 +2061,7 @@ async function startCam(statusText) {
 }
 /* ---------- 한도견본 스캔 촬영 (vFlat 방식 : 테두리 자동 찾기 → 가만히 있으면 자동 촬영 → 반듯하게 펴기) ---------- */
 async function openScanCam() {
+  if (NATIVE) { var im0 = await nativeScan('견본 스캔'); if (im0) scanShot(im0, { full: 1 }); return; }
   $('cam').style.display = 'block'; navPush();
   document.body.style.overflow = 'hidden';
   $('camTitle').textContent = '한도견본 스캔 촬영';
@@ -2169,6 +2181,11 @@ function paperInCanvas(c, hint) {
 async function scanShot(img, hint) {
   try {
     var c = toCanvas(img, 3200), hq = null;
+    if (hint && hint.full) {   // 휴대폰 앱의 문서 스캔 : 이미 반듯하게 잘린 사진 → 그대로 견본으로
+      cropSampleTo(c, cornersOf(c.width, c.height));
+      toast('✔ 문서 스캔으로 반듯하게 잘린 견본입니다.\n[저장]을 눌러야 반영됩니다.', 3000);
+      return;
+    }
     // 촬영 직전 화면에서 찾은 테두리 (사진 비율이 같을 때만 사용) → 테두리 화면을 바로 띄움
     if (hint && hint.vw && Math.abs(c.width / c.height - hint.vw / hint.vh) < 0.02) {
       var k = c.width / hint.vw; hq = hint.quad.map(function (p) { return { x: p.x * k, y: p.y * k }; });
@@ -2197,6 +2214,7 @@ async function scanShot(img, hint) {
 /* ---------- 카카오톡 등 앱 안 브라우저 : 카메라가 막혀 있으므로 크롬으로 열기 ---------- */
 function inAppName() {
   var u = navigator.userAgent || '';
+  if (NATIVE) return '';   // 이 앱(휴대폰 설치 앱)은 카메라를 쓸 수 있음
   if (/KAKAOTALK/i.test(u)) return '카카오톡';
   if (/NAVER\(inapp|NAVER\//i.test(u)) return '네이버 앱';
   if (/Line\//i.test(u)) return '라인';
@@ -2667,8 +2685,8 @@ async function usePhoto(img, hint) {
     S.photoCanvas = toCanvas(img, 3200);   // 촬영 원본을 최대한 크게 보관 (정밀 비교용)
     S.photo = toCanvas(S.photoCanvas, 2000).toDataURL('image/jpeg', 0.92);
     S.cmp = null; S.cmpPending = null; S.final = ''; $('inReason').value = ''; S.pre = null;
-    S.hint = null;
-    if (hint) {
+    S.hint = null; S.preCropped = !!(hint && hint.full);
+    if (hint && !hint.full) {
       // 촬영 직전 화면에서 맞춘 네 모서리 → 사진 좌표 (최대 화질 사진은 화면과 비율이 같을 때만)
       var vw0 = hint.vw || w, vh0 = hint.vh || h;
       if (Math.abs(w / h - vw0 / vh0) < 0.02) {
@@ -2704,7 +2722,8 @@ function prepareAlign(sample) {
       // ① 찍은 사진에서 자재 테두리를 정밀하게 찾아 그 네 모서리에서 견본과 맞춤
       //    (휴대폰 최대 화질 사진은 카메라 화면과 보이는 범위가 달라서, 화면의 위치를 그대로 쓰면 어긋남)
       try {
-        var pq = paperInCanvas(pC);
+        // 휴대폰 앱의 문서 스캔으로 이미 잘린 사진이면 사진 네 모서리가 곧 자재 모서리
+        var pq = S.preCropped ? cornersOf(pC.width, pC.height) : paperInCanvas(pC);
         if (pq) {
           var ref = hq || cornersOf(pC.width, pC.height), first = orientLike(pq, ref), k0 = 0;
           for (var t = 0; t < 4; t++) if (pq[t] === first[0]) k0 = t;
@@ -2715,7 +2734,7 @@ function prepareAlign(sample) {
             return ri && ri.score >= 0.8;
           });
           // 촬영 화면에서 이미 「견본과 같은 자재」로 확인했으면, 조명 차이로 점수가 조금 낮아도 테두리에서 맞춘 결과를 씀
-          if (r && r.score >= (hq ? 0.6 : 0.72) && r.score < 0.8) { quad = r.quad; }
+          if (r && r.score >= (hq || S.preCropped ? 0.6 : 0.72) && r.score < 0.8) { quad = r.quad; }
         }
       } catch (e1) { }
       // ② 못 맞추면 예전 방식 (화면 위치 → 사진 전체 찾기)
@@ -2986,7 +3005,7 @@ function sensCell() {
   var L = [['10%', '10%'], ['30%', '30%'], ['50%', '50%'], ['70%', '70%'], ['90%', '90%']];
   return '<div class="sensCell"><div class="seg" id="sensSeg">' + L.map(function (o) {
     return '<button data-v="' + o[0] + '" class="' + (v === o[0] ? 'on' : '') + '" onclick="setSens(\'' + o[0] + '\')">' + o[1] + '</button>';
-  }).join('') + '</div>찾는 민감도 (<b>권장 70%</b> · 높을수록 작은 차이까지)</div>';
+  }).join('') + '</div>찾는 민감도 (<span style="font-weight:bold;color:#1e8e3e">권장 70%</span> · 높을수록 작은 차이까지)</div>';
 }
 /* 비교 최대 크기 : 민감도 90%면 정밀 비교(2,400픽셀), 그 밖에는 빠른 비교(1,800픽셀) */
 function cmpMax() { return sensPct($('sens').value) >= 85 ? 2400 : 1800; }
@@ -3430,6 +3449,26 @@ function askDeleteSample() {
   var s = S.smEdit; if (!s) return;
   $('delDlgTxt').innerHTML = '<b>' + esc(s.product) + ' · ' + esc(s.type) + '</b> (' + esc(s.id) + ')<br>검사 목록에서 사라지고 되돌릴 수 없습니다.<br><span style="color:#666;font-size:13px">지난 검사 기록과 견본 사진 파일은 그대로 남습니다.<br>잠시 쓰지 않을 견본은 삭제 대신 [사용 중] 체크를 해제하세요.</span>';
   $('delDlg').style.display = 'flex'; navPush();
+}
+/* ---------- 휴대폰 설치 앱(안드로이드) : 구글 문서 스캔 ---------- */
+var NATIVE = !!(window.InspectNative && typeof InspectNative.scan === 'function');
+function nativeScan(what) {
+  return new Promise(function (res) {
+    var fin = false;
+    window.__nativeScanDone = function (st) {
+      if (fin) return; fin = true; window.__nativeScanDone = null;
+      if (st === 'ok') {
+        busy(true, '스캔한 사진 받는 중…');
+        var u = ''; try { u = InspectNative.takeResult(); } catch (e) { }
+        if (!u) { busy(false); toast('사진을 받지 못했습니다. 다시 찍어 주세요.', 3500); res(null); return; }
+        srcToImage(u).then(function (im) { busy(false); res(im); }, function () { busy(false); toast('사진을 열지 못했습니다. 다시 찍어 주세요.', 3500); res(null); });
+      } else {
+        if (st && st.indexOf('error:') === 0) toast('문서 스캔을 쓸 수 없습니다 (' + st.slice(6) + ').\n구글 플레이 서비스를 업데이트한 뒤 다시 해 주세요.', 5000);
+        res(null);
+      }
+    };
+    try { InspectNative.scan(what || ''); } catch (e) { fin = true; toast('문서 스캔을 시작하지 못했습니다.', 3500); res(null); }
+  });
 }
 /* 확인 창 : askDlg(제목, 내용, 예 글자, 아니오 글자) → 예를 누르면 true */
 var ASK = null;
