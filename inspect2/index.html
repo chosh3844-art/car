@@ -203,10 +203,41 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .actrow .judge { flex:1; }
   .actrow .judge button { padding:12px 0; font-size:16px; }
   .actrow .btn { width:auto; flex:0 0 84px; margin:0; padding:12px 0; }
+  /* ----- 첫 화면 · 제품 검사 ----- */
+  .mainmenu { display:flex; flex-direction:column; gap:14px; }
+  .mainmenu button { display:flex; align-items:center; gap:16px; text-align:left; border:0; border-radius:18px; padding:22px 18px; color:#fff; font-family:inherit; box-shadow:0 4px 14px rgba(20,40,80,.18); }
+  .mainmenu button:active { transform:scale(.98); }
+  .mainmenu .ic { font-size:46px; line-height:1; flex:0 0 auto; width:62px; text-align:center; }
+  .mainmenu .tt { font-size:22px; font-weight:bold; display:block; }
+  .mainmenu .ds { font-size:14px; opacity:.9; display:block; margin-top:4px; line-height:1.4; }
+  .mm-in { background:linear-gradient(135deg,#2d5196,#1a3060); }
+  .mm-pd { background:linear-gradient(135deg,#1e9e5a,#14703f); }
+  .pmenu { display:flex; flex-direction:column; gap:10px; }
+  .pmenu button { display:flex; align-items:center; gap:14px; text-align:left; border:1.5px solid var(--line); background:#fff; border-radius:14px; padding:16px 14px; font-family:inherit; color:var(--navy); }
+  .pmenu button:active { background:#e8f1fb; }
+  .pmenu .ic { font-size:36px; width:48px; text-align:center; flex:0 0 auto; }
+  .pmenu .tt { font-size:19px; font-weight:bold; display:block; }
+  .pmenu .ds { font-size:13px; color:var(--gray); display:block; margin-top:3px; }
+  .pcRef { background:#f3f7fc; border:1.5px solid var(--line); border-radius:12px; padding:12px; }
+  .pcRef .pn { font-size:19px; font-weight:bold; color:var(--navy); }
+  .pcBig { border-radius:16px; padding:18px 14px; text-align:center; color:#fff; margin:10px 0; }
+  .pcBig.ok { background:#1e9e5a; } .pcBig.ng { background:#d32f2f; } .pcBig.wait { background:#eef2f7; color:#555; }
+  .pcBig .r { font-size:34px; font-weight:bold; line-height:1.2; }
+  .pcBig .c { font-family:monospace; font-size:15px; margin-top:4px; word-break:break-all; opacity:.95; }
+  .pcCnt { display:flex; gap:8px; margin:6px 0 2px; }
+  .pcCnt div { flex:1; background:#fff; border:1px solid var(--line); border-radius:10px; text-align:center; padding:8px 4px; font-size:13px; color:var(--gray); }
+  .pcCnt b { display:block; font-size:22px; color:var(--navy); }
+  .pcCnt .g b { color:#1e9e5a; } .pcCnt .n b { color:#d32f2f; }
+  .pcRow { display:flex; gap:8px; align-items:center; padding:7px 4px; border-bottom:1px solid #eef1f5; font-size:14px; }
+  .pcRow .t { color:var(--gray); flex:0 0 auto; font-size:12px; }
+  .pcRow .c { flex:1; font-family:monospace; word-break:break-all; font-size:13px; }
+  #bcRes { position:absolute; left:6%; right:6%; top:calc(60% + 64px); border-radius:14px; padding:10px; text-align:center; color:#fff; font-size:22px; font-weight:bold; z-index:3; display:none; }
   /* ----- 바코드 ----- */
   .bcico { display:inline-block; width:26px; height:22px; background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 10px,transparent 10px 12px); border-radius:2px; vertical-align:middle; }
   #nav button span.bcico { color:#333; }
   #nav { transform:translateZ(0); will-change:transform; }
+  #nav button { font-size:14px; white-space:nowrap; letter-spacing:-.3px; padding:0 2px; }
+  #nav button span { font-size:22px; }
   #bc { position:fixed; left:0; top:0; width:100vw; height:100vh; height:100dvh; overflow:hidden; background:#000; z-index:86; display:none; }
   #bcVideo { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; }
   #bc .ctop { position:absolute; left:0; right:0; top:0; display:flex; align-items:center; gap:10px; padding:12px; color:#fff; background:linear-gradient(rgba(0,0,0,.7),transparent); z-index:2; }
@@ -231,19 +262,34 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 <body>
 <header>
   <button class="back" id="backBtn" onclick="goBack()">‹</button>
-  <h1 id="title">포장자재 입고검사</h1>
+  <h1 id="title">입고·제품 검사</h1>
   <div class="fac" id="fac"></div>
 </header>
 
 <main>
-  <!-- ===== 처음 화면 ===== -->
-  <section class="page on" id="pg-home">
+  <!-- ===== 처음 화면 (메인 메뉴) ===== -->
+  <section class="page on" id="pg-main">
     <div class="card" style="padding:10px 14px">
       <div class="row">
         <div style="flex:0 0 auto;font-size:14px;color:var(--gray)">검사자</div>
         <input id="inspector" placeholder="이름을 입력하세요" maxlength="20" style="padding:9px 12px">
       </div>
     </div>
+    <div class="mainmenu">
+      <button class="mm-in" onclick="goHome()">
+        <span class="ic">📦</span>
+        <span><span class="tt">포장자재 입고검사</span><span class="ds">주상표·보조상표·지박스·왕관을<br>한도견본 사진과 자동 비교</span></span>
+      </button>
+      <button class="mm-pd" onclick="openPchk()">
+        <span class="ic">🔍</span>
+        <span><span class="tt">제품 검사</span><span class="ds">지박스·상표의 바코드·QR을 읽어<br>맞는 제품인지 확인</span></span>
+      </button>
+    </div>
+    <div id="mainMsg"></div>
+  </section>
+
+  <!-- ===== 포장자재 입고검사 (종류 고르기) ===== -->
+  <section class="page" id="pg-home">
     <div class="card">
       <h2 style="font-size:18px">📷 비교할 포장자재를 고르세요</h2>
       <div class="hint" style="margin:-6px 0 8px">종류 → 제품명 → 촬영하면 한도견본과 자동 비교합니다.</div>
@@ -273,6 +319,43 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div class="queueBox"></div>
     <input id="prodSearch" placeholder="제품명으로 찾기" oninput="renderProducts()">
     <div id="prodList" style="margin-top:10px"></div>
+  </section>
+
+  <!-- ===== 제품 검사 메뉴 ===== -->
+  <section class="page" id="pg-pchk">
+    <div class="card">
+      <h2 style="font-size:18px">🔍 제품 검사 <span class="hint">(바코드·QR 겸용)</span></h2>
+      <div class="hint" style="margin:-4px 0 10px">기준 제품을 정한 뒤 바코드·QR을 연속으로 읽으면, 맞는 제품인지 바로 <b style="color:#1e9e5a">일치</b> / <b style="color:#d32f2f">불일치</b>로 알려 줍니다.</div>
+      <div class="pmenu">
+        <button onclick="pchkStart('지박스')"><span class="ic">📦</span><span><span class="tt">지박스 검사</span><span class="ds">박스 바코드·QR이 생산 제품과 맞는지</span></span></button>
+        <button onclick="pchkStart('상표')"><span class="ic">🏷️</span><span><span class="tt">상표 검사</span><span class="ds">병·캔 상표의 바코드·QR이 생산 제품과 맞는지</span></span></button>
+        <button onclick="S.history=['pg-main','pg-pchk'];openBarcodePage(true)"><span class="ic"><span class="bcico" style="color:var(--navy)"></span></span><span><span class="tt">바코드로 제품 확인</span><span class="ds">어떤 제품의 바코드인지만 알아보기</span></span></button>
+      </div>
+    </div>
+    <div class="card" id="pchkLogCard" style="display:none">
+      <h2>최근 제품 검사 <span class="hint">(이 휴대폰)</span></h2>
+      <div id="pchkLog"></div>
+    </div>
+  </section>
+
+  <!-- ===== 제품 검사 진행 ===== -->
+  <section class="page" id="pg-pscan">
+    <div class="card">
+      <h2 style="font-size:18px" id="pcTitle">지박스 검사</h2>
+      <div id="pcRefBox"></div>
+    </div>
+    <div class="card" id="pcRunCard" style="display:none">
+      <div id="pcBig" class="pcBig wait"><div class="r">스캔을 눌러 주세요</div></div>
+      <button class="btn sky" style="font-size:19px;padding:16px" onclick="pchkScan()">📷 바코드·QR 스캔</button>
+      <label class="chkline" style="margin:8px 0 2px"><input type="checkbox" id="pcCont" checked> 일치하면 바로 다음 스캔 (연속 검사)</label>
+      <div class="row" style="margin-top:8px">
+        <input id="pcInput" autocomplete="off" maxlength="200" placeholder="숫자·글자 직접 입력" onkeydown="if(event.key==='Enter')pchkManual()">
+        <button class="btn sm" style="flex:0 0 auto" onclick="pchkManual()">확인</button>
+      </div>
+      <div class="pcCnt"><div>검사<b id="pcN">0</b></div><div class="g">일치<b id="pcOk">0</b></div><div class="n">불일치<b id="pcNg">0</b></div></div>
+      <div id="pcList" style="margin-top:6px"></div>
+      <button class="btn" style="margin-top:12px" onclick="pchkFinish()">✔ 검사 마치기</button>
+    </div>
   </section>
 
   <!-- ===== 바코드로 제품 찾기 ===== -->
@@ -420,10 +503,11 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 </main>
 
 <nav id="nav">
-  <button data-tab="home" onclick="navGo('home')"><span>📷</span>검사</button>
-  <button data-tab="barcode" onclick="navGo('barcode')"><span class="bcico"></span>바코드</button>
+  <button data-tab="main" onclick="navGo('main')"><span>🏠</span>처음</button>
+  <button data-tab="home" onclick="navGo('home')"><span>📦</span>입고검사</button>
+  <button data-tab="pchk" onclick="navGo('pchk')"><span>🔍</span>제품검사</button>
   <button data-tab="logs" onclick="navGo('logs')"><span>📋</span>기록</button>
-  <button data-tab="admin" onclick="navGo('admin')"><span>🔒</span>견본 관리</button>
+  <button data-tab="admin" onclick="navGo('admin')"><span>🔒</span>견본관리</button>
 </nav>
 <div id="cam">
   <video id="camVideo" playsinline muted autoplay></video>
@@ -449,6 +533,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   <div class="ctop"><button onclick="closeBarcodeCam()">✕ 닫기</button><div class="t" id="bcTitle">바코드 스캔</div><button id="bcTorch" onclick="bcToggleTorch()" style="display:none">🔦</button></div>
   <div id="bcGuide"><i></i></div>
   <div id="bcStatus">바코드를 네모 안에 비춰 주세요</div>
+  <div id="bcRes"></div>
   <div class="cbot"><button onclick="bcTypeIn()">⌨ 숫자 직접 입력</button></div>
 </div>
 <div id="delDlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:130;align-items:center;justify-content:center">
@@ -1695,7 +1780,7 @@ var S = {
   smEdit: null, smPhoto: null, history: [], corner: null, cv: null, sampleQuad: {}
 };
 var PAGE_TITLE = {
-  'pg-home': '포장자재 입고검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
+  'pg-main': '입고·제품 검사', 'pg-home': '포장자재 입고검사', 'pg-pchk': '제품 검사', 'pg-pscan': '제품 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
   'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '한도견본 관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 제품 확인'
 };
 
@@ -1773,12 +1858,12 @@ function saveDone() { try { localStorage.setItem('pm_done_' + today(), JSON.stri
 function show(id, noHistory) {
   var cur = document.querySelector('.page.on');
   if (cur && cur.id !== id && !noHistory && cur.id !== 'pg-corner') S.history.push(cur.id);
-  if (cur && cur.id !== id && id !== 'pg-home' && !NAV.inBack) navPush();
+  if (cur && cur.id !== id && id !== 'pg-main' && !NAV.inBack) navPush();
   document.querySelectorAll('.page').forEach(function (p) { p.classList.toggle('on', p.id === id); });
-  $('title').textContent = PAGE_TITLE[id] || '포장자재 입고검사';
-  $('backBtn').style.display = id === 'pg-home' ? 'none' : 'inline';
+  $('title').textContent = PAGE_TITLE[id] || '입고·제품 검사';
+  $('backBtn').style.display = id === 'pg-main' ? 'none' : 'inline';
   if (id !== 'pg-compare') stopBlink();
-  var tab = (id === 'pg-logs') ? 'logs' : (id === 'pg-barcode') ? 'barcode' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
+  var tab = (id === 'pg-main') ? 'main' : (id === 'pg-logs') ? 'logs' : (id === 'pg-barcode' || id === 'pg-pchk' || id === 'pg-pscan') ? 'pchk' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
   document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (id === 'pg-home') renderTypeGrid();
   if (id === 'pg-prod' && S.type) renderProducts();
@@ -1789,11 +1874,13 @@ function goBack() {
   var cur = document.querySelector('.page.on');
   if (cur && cur.id === 'pg-corner' && S.corner && S.corner.back) { var b = S.corner.back; S.corner = null; show(b, true); return; }
   var prev = S.history.pop();
-  if (!prev) prev = 'pg-home';
-  if (prev === 'pg-admin' && !S.token) prev = 'pg-home';
+  if (!prev) prev = (cur && cur.id === 'pg-home') ? 'pg-main' : 'pg-home';
+  if (cur && (cur.id === 'pg-pchk' || cur.id === 'pg-logs' || cur.id === 'pg-admin' || cur.id === 'pg-login') && prev === 'pg-home') prev = 'pg-main';
+  if (prev === 'pg-admin' && !S.token) prev = 'pg-main';
   show(prev, true);
 }
-function goHome() { S.history = []; show('pg-home', true); setTimeout(tryReload, 500); }
+function goHome() { S.history = ['pg-main']; show('pg-home', true); setTimeout(tryReload, 500); }
+function goMain() { S.history = []; show('pg-main', true); setTimeout(tryReload, 500); }
 
 /* ---------- 휴대폰 뒤로 버튼 : 앱이 꺼지지 않고 한 단계 전 화면으로 ---------- */
 var NAV = { depth: 0, exiting: false, inBack: false, push: null };
@@ -1830,7 +1917,7 @@ function handleBack() {
   if ($('bc').style.display === 'block') { closeBarcodeCam(); return; }
   if ($('busy').style.display === 'flex') { navPush(); return; }
   var cur = document.querySelector('.page.on').id;
-  if (cur !== 'pg-home') {
+  if (cur !== 'pg-main') {
     NAV.inBack = true; try { goBack(); } finally { NAV.inBack = false; }
     if (NAV.depth === 0) navPush();
     return;
@@ -1857,7 +1944,7 @@ function exitOk() {
   }, 120);
   setTimeout(function () {   // 그래도 나가지지 않으면 안내
     NAV.exiting = false;
-    if (document.hidden) { goHome(); return; }   // 다시 앱을 열면 처음 화면
+    if (document.hidden) { goMain(); return; }   // 다시 앱을 열면 처음 화면
     navPush();
     toast('휴대폰 홈 버튼(가운데)을 누르면 앱이 닫힙니다.', 3000);
   }, 2000);
@@ -2035,7 +2122,7 @@ function verWatch() {
 function tryReload() {
   if (!S.newVer) return;
   var cur = document.querySelector('.page.on');
-  if (cur && cur.id === 'pg-home' && !CAM.on && $('busy').style.display !== 'flex' && !(S.queue && S.queue.length && sending)) {
+  if (cur && (cur.id === 'pg-home' || cur.id === 'pg-main') && !CAM.on && $('busy').style.display !== 'flex' && !(S.queue && S.queue.length && sending)) {
     store('pm_verTry', S.newVer);
     toast('새 버전(' + S.newVer + ')으로 바꾸는 중…', 1500);
     // 주소 끝을 바꿔서 열면 저장된 옛 화면이 아니라 새 화면을 받음
@@ -2094,7 +2181,7 @@ function renderTypeGrid() {
 }
 function openType(t) {
   var nm = $('inspector').value.trim();
-  if (!nm) { toast('맨 위에 검사자 이름을 먼저 입력해 주세요.'); $('inspector').focus(); return; }
+  if (!nm) { toast('처음 화면 맨 위에 검사자 이름을 먼저 입력해 주세요.', 3500); goMain(); setTimeout(function () { $('inspector').focus(); }, 300); return; }
   store('pm_inspector', nm);
   if (!S.samples.some(function (s) { return s.type === t; })) { toast(t + '에 등록된 한도견본이 없습니다.\n[한도견본 관리]에서 먼저 등록해 주세요.', 4000); return; }
   S.type = t;
@@ -2126,7 +2213,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-32';
+var APP_VER = '12.16-33';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3300,8 +3387,8 @@ function jsq(t) { return encodeURIComponent(String(t)).replace(/'/g, '%27'); }
 function bcLocal() { try { return JSON.parse(store('pm_bclocal') || '{}') || {}; } catch (e) { return {}; } }
 
 /* ---------- 바코드 화면 ---------- */
-function openBarcodePage() {
-  S.history = ['pg-home'];
+function openBarcodePage(keep) {
+  if (!keep) S.history = ['pg-main', 'pg-pchk'];
   show('pg-barcode', true);
   renderBcRecent();
   bcHint();
@@ -3382,7 +3469,7 @@ function bcInspect(id) {
   var nm = $('inspector').value.trim();
   if (!nm) {
     toast('처음 화면 맨 위에 검사자 이름을 먼저 입력해 주세요.', 3500);
-    goHome(); setTimeout(function () { $('inspector').focus(); }, 300);
+    goMain(); setTimeout(function () { $('inspector').focus(); }, 300);
     return;
   }
   store('pm_inspector', nm);
@@ -3453,12 +3540,12 @@ async function openBarcodeCam(target) {
     if (!f.length) { bcNoDetector(); return; }
     BC.det = new BarcodeDetector({ formats: f });
   } catch (e) { bcNoDetector(); return; }
-  $('bcTitle').textContent = BC.target === 'form' ? '견본 바코드 스캔' : '바코드 스캔';
+  $('bcTitle').textContent = BC.target === 'form' ? '견본 바코드 스캔' : BC.target === 'pchk' ? (PC.mode + ' 검사 · 바코드·QR') : BC.target === 'pchkref' ? '기준 제품 스캔' : '바코드·QR 스캔';
   $('bc').style.display = 'block'; navPush();
   document.body.style.overflow = 'hidden';
   bcStatus('카메라 켜는 중…');
   $('bcGuide').classList.remove('hit');
-  BC.last = ''; BC.hits = 0; BC.n = 0;
+  BC.last = ''; BC.hits = 0; BC.n = 0; BC.lastOk = ''; BC.lastOkAt = 0; $('bcRes').style.display = 'none';
   try {
     if (!(CAM.track && CAM.track.readyState === 'live')) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('카메라 사용 불가');
@@ -3558,7 +3645,17 @@ async function bcLoop(id) {
           if (hit === BC.last && Date.now() - BC.lastAt < 1500) BC.hits++; else BC.hits = 1;
           BC.last = hit; BC.lastAt = Date.now();
           $('bcGuide').classList.add('hit');
-          if (BC.hits >= 2) { bcAccept(hit); return; }
+          if (BC.hits >= 2) {
+            if (BC.target === 'pchk') {
+              BC.hits = 0;
+              if (hit !== BC.lastOk || Date.now() - BC.lastOkAt > 2500) {   // 같은 것을 계속 비추면 한 번만
+                BC.lastOk = hit; BC.lastOkAt = Date.now();
+                var okk = pchkResult(hit, '스캔');
+                bcFlash(okk);
+                if (!okk || !$('pcCont').checked) { setTimeout(closeBarcodeCam, 900); return; }
+              }
+            } else { bcAccept(hit); return; }
+          }
           bcStatus('읽는 중… ' + hit);
         } else if (Date.now() - BC.lastAt > 800) { $('bcGuide').classList.remove('hit'); if (BC.n % 10 === 0) bcStatus(BC.n > 60 ? '잘 안 읽히면 🔦 조명을 켜거나 조금 떨어져 비춰 주세요' : '바코드를 네모 안에 비춰 주세요'); }
       } catch (e) { }
@@ -3575,11 +3672,25 @@ function bcBeep() {
     o.start(); o.stop(ac.currentTime + 0.09);
   } catch (e) { }
 }
+/* 스캔 화면 위에 일치·불일치 크게 표시 */
+function bcFlash(ok) {
+  var el = $('bcRes');
+  el.textContent = ok ? '✔ 일치' : '✖ 불일치';
+  el.style.background = ok ? 'rgba(30,158,90,.95)' : 'rgba(211,47,47,.95)';
+  el.style.display = 'block';
+  clearTimeout(BC.flashT); BC.flashT = setTimeout(function () { el.style.display = 'none'; }, 1100);
+}
 function bcAccept(code) {
-  bcBeep();
+  if (BC.target !== 'pchk') bcBeep();
   bcStatus('✔ ' + code);
   setTimeout(function () {
     closeBarcodeCam();
+    if (BC.target === 'pchkref') { pchkRefGot(code); return; }
+    if (BC.target === 'pchk') {
+      var ok = pchkResult(code, '스캔');
+      if (ok && $('pcCont').checked) setTimeout(function () { if (document.querySelector('.page.on').id === 'pg-pscan') pchkScan(); }, 1200);
+      return;
+    }
     if (BC.target === 'form') {
       var cs = parseCodes($('smBarcode').value);
       if (cs.indexOf(code) >= 0) toast('이미 입력된 바코드입니다: ' + code);
@@ -3668,11 +3779,172 @@ function applyExcl(B, W, H, rects, sq, sw, sh) {
   return o;
 }
 
+/* ======================= 제품 검사 (지박스·상표 : 바코드·QR 겸용) ======================= */
+var PC = { mode: '', ref: null, n: 0, ok: 0, ng: 0, list: [], start: '' };
+/* QR 안의 상품 번호 꺼내기 : GS1 QR·디지털 링크의 (01)14자리, 또는 글자 속 13·14자리 숫자 */
+function codeKeys(raw) {
+  var c = normCode(raw), keys = [c];
+  var m = /(?:^|[^\d])01(\d{14})/.exec('x' + c) || /\(01\)(\d{14})/.exec(c) || /\/01\/(\d{14})/.exec(c);
+  if (m && gtinOk(m[1])) keys.push(m[1]);
+  if (!/^\d+$/.test(c)) { var d = c.match(/\d{13,14}/g); if (d) d.forEach(function (x) { if (gtinOk(x)) keys.push(x); }); }
+  var out = [];
+  keys.forEach(function (k) { if (k && out.indexOf(k) < 0) out.push(k); var g = gtinCore(k); if (g && out.indexOf('G' + g) < 0) out.push('G' + g); });
+  return out;
+}
+function codeMatch(raw, refCodes) {
+  var a = codeKeys(raw);
+  return refCodes.some(function (r) { var b = codeKeys(r); return a.some(function (k) { return b.indexOf(k) >= 0; }); });
+}
+function openPchk() {
+  S.history = ['pg-main'];
+  show('pg-pchk', true);
+  renderPchkLog();
+}
+function pchkStart(mode) {
+  if (!$('inspector').value.trim()) {
+    toast('처음 화면 맨 위에 검사자 이름을 먼저 입력해 주세요.', 3500);
+    goMain(); setTimeout(function () { $('inspector').focus(); }, 300);
+    return;
+  }
+  store('pm_inspector', $('inspector').value.trim());
+  PC = { mode: mode, ref: null, n: 0, ok: 0, ng: 0, list: [], start: today() + ' ' + nowHM() };
+  $('pcTitle').textContent = (mode === '지박스' ? '📦 ' : '🏷️ ') + mode + ' 검사';
+  $('pcRunCard').style.display = 'none';
+  pchkRefForm();
+  show('pg-pscan');
+}
+/* 바코드가 등록된 제품 목록 (제품 이름 → 바코드들) */
+function pchkProducts() {
+  var m = {};
+  var pool = S.samples.slice();
+  (S.admSamples || []).forEach(function (a) { if (!pool.some(function (s) { return s.id === a.id; })) pool.push(a); });
+  pool.forEach(function (s) { var cs = sampleMeta(s).c; if (!cs.length) return; m[s.product] = m[s.product] || []; cs.forEach(function (c) { if (m[s.product].indexOf(c) < 0) m[s.product].push(c); }); });
+  var loc = bcLocal(); Object.keys(loc).forEach(function (c) { var p = loc[c]; m[p] = m[p] || []; if (m[p].indexOf(c) < 0) m[p].push(c); });
+  return m;
+}
+function pchkRefForm() {
+  var m = pchkProducts(), names = Object.keys(m).sort();
+  var last = store('pm_pc_last') || '';
+  $('pcRefBox').innerHTML =
+    '<div class="hint" style="margin:-4px 0 8px"><b>① 기준 제품</b>(지금 생산·검사하는 제품)을 정해 주세요.</div>' +
+    (names.length
+      ? '<select id="pcSel"><option value="">바코드가 등록된 제품 고르기</option>' + names.map(function (n) { return '<option' + (n === last ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
+        '<button class="btn" onclick="pchkUseSel()">이 제품으로 검사 시작</button>'
+      : '<div class="msg warn" style="margin:0 0 8px">바코드가 등록된 제품이 아직 없습니다. 아래처럼 <b>정상 제품을 먼저 한 번 스캔</b>해서 기준으로 쓰거나, [견본 관리]에서 제품 바코드를 등록해 주세요.</div>') +
+    '<button class="btn line" onclick="pchkRefScan()">📷 정상 제품을 스캔해서 기준으로 정하기</button>';
+}
+function pchkUseSel() {
+  var p = $('pcSel').value; if (!p) { toast('제품을 골라 주세요.'); return; }
+  store('pm_pc_last', p);
+  pchkSetRef(p, pchkProducts()[p] || []);
+}
+function pchkSetRef(name, codes) {
+  PC.ref = { name: name, codes: codes };
+  $('pcRefBox').innerHTML = '<div class="pcRef"><div class="hint">기준 제품</div><div class="pn">' + esc(name) + '</div>' +
+    '<div class="bcCode" style="font-size:13px;word-break:break-all">' + codes.map(esc).join(', ') + '</div>' +
+    '<div style="text-align:right;margin-top:6px"><button class="btn line sm" style="margin:0;width:auto" onclick="pchkChangeRef()">기준 바꾸기</button></div></div>';
+  $('pcRunCard').style.display = 'block';
+  pchkRender();
+  $('pcBig').className = 'pcBig wait'; $('pcBig').innerHTML = '<div class="r">② 스캔을 눌러 주세요</div>';
+}
+function pchkChangeRef() {
+  if (PC.n) { pchkSave(); toast('지금까지 검사한 ' + PC.n + '건은 기록에 저장했습니다. 새 기준으로 시작합니다.', 3000); }
+  var mode = PC.mode; PC = { mode: mode, ref: null, n: 0, ok: 0, ng: 0, list: [], start: today() + ' ' + nowHM() };
+  $('pcRunCard').style.display = 'none';
+  pchkRefForm();
+}
+var PC_REFSCAN = false;
+function pchkRefScan() { PC_REFSCAN = true; openBarcodeCam('pchkref'); }
+function pchkRefGot(code) {
+  PC_REFSCAN = false;
+  var r = findByCode(code), list = r.exact.length ? r.exact : r.rel;
+  var name = list.length ? list[0].product : (r.local || '');
+  if (!name) {
+    // 등록되지 않은 바코드 : 그 값 자체를 기준으로
+    name = '스캔한 기준 (' + (code.length > 20 ? code.slice(0, 20) + '…' : code) + ')';
+    pchkSetRef(name, [code]);
+    toast('등록되지 않은 바코드라 스캔한 값 그대로를 기준으로 씁니다.', 3500);
+    return;
+  }
+  var codes = pchkProducts()[name] || [];
+  if (codes.indexOf(code) < 0) codes.push(code);
+  store('pm_pc_last', name);
+  pchkSetRef(name, codes);
+}
+function pchkScan() {
+  if (!PC.ref) { toast('기준 제품을 먼저 정해 주세요.'); return; }
+  openBarcodeCam('pchk');
+}
+function pchkManual() {
+  var v = $('pcInput').value.trim();
+  if (!v) { toast('바코드 숫자나 QR 글자를 입력해 주세요.'); return; }
+  $('pcInput').value = ''; $('pcInput').blur();
+  pchkResult(v, '직접 입력');
+}
+/* 한 건 판정 → true(일치) / false(불일치) */
+function pchkResult(raw, how) {
+  if (!PC.ref) return false;
+  var code = normCode(raw);
+  var ok = codeMatch(code, PC.ref.codes);
+  var what = '';
+  if (!ok) { var r = findByCode(code), l = r.exact.length ? r.exact : r.rel; what = l.length ? l[0].product : (r.local || ''); }
+  PC.n++; if (ok) PC.ok++; else PC.ng++;
+  PC.list.unshift({ t: nowHM(), c: code, ok: ok, w: what, h: how || '' });
+  if (PC.list.length > 300) PC.list.length = 300;
+  $('pcBig').className = 'pcBig ' + (ok ? 'ok' : 'ng');
+  $('pcBig').innerHTML = '<div class="r">' + (ok ? '✔ 일치' : '✖ 불일치') + '</div>' +
+    '<div class="c">' + esc(code.length > 60 ? code.slice(0, 60) + '…' : code) + '</div>' +
+    (!ok ? '<div style="margin-top:4px;font-size:15px">' + (what ? '이 바코드는 「' + esc(what) + '」입니다' : '등록되지 않은 바코드·QR입니다') + '</div>' : '');
+  pchkSignal(ok);
+  pchkRender();
+  return ok;
+}
+function pchkSignal(ok) {
+  try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [300, 120, 300]); } catch (e) { }
+  try {
+    var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    var ac = BC.ac || (BC.ac = new A()), t = ac.currentTime;
+    var beep = function (f, st, du) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.value = 0.14; o.connect(g); g.connect(ac.destination); o.start(t + st); o.stop(t + st + du); };
+    if (ok) beep(1760, 0, 0.09); else { beep(330, 0, 0.25); beep(330, 0.35, 0.25); }
+  } catch (e) { }
+}
+function pchkRender() {
+  $('pcN').textContent = PC.n; $('pcOk').textContent = PC.ok; $('pcNg').textContent = PC.ng;
+  $('pcList').innerHTML = PC.list.slice(0, 30).map(function (x) {
+    return '<div class="pcRow"><span class="badge ' + (x.ok ? 'ok' : 'ng') + '">' + (x.ok ? '일치' : '불일치') + '</span><span class="c">' + esc(x.c.length > 40 ? x.c.slice(0, 40) + '…' : x.c) + (x.w ? ' · ' + esc(x.w) : '') + '</span><span class="t">' + esc(x.t) + '</span></div>';
+  }).join('');
+}
+function pchkSave() {
+  var a; try { a = JSON.parse(store('pm_pchklog') || '[]'); } catch (e) { a = []; }
+  a.unshift({ d: PC.start, e: nowHM(), m: PC.mode, p: PC.ref ? PC.ref.name : '', n: PC.n, ok: PC.ok, ng: PC.ng, who: $('inspector').value.trim(),
+    bad: PC.list.filter(function (x) { return !x.ok; }).slice(0, 20).map(function (x) { return x.t + ' ' + x.c + (x.w ? ' (' + x.w + ')' : ''); }) });
+  store('pm_pchklog', JSON.stringify(a.slice(0, 50)));
+}
+function pchkFinish() {
+  if (!PC.n) { openPchk(); return; }
+  pchkSave();
+  var msg = PC.mode + ' 검사를 마쳤습니다.\n' + (PC.ref ? PC.ref.name + '\n' : '') + '검사 ' + PC.n + '건 · 일치 ' + PC.ok + ' · 불일치 ' + PC.ng;
+  toast(msg, 4000);
+  PC = { mode: '', ref: null, n: 0, ok: 0, ng: 0, list: [], start: '' };
+  openPchk();
+}
+function renderPchkLog() {
+  var a; try { a = JSON.parse(store('pm_pchklog') || '[]'); } catch (e) { a = []; }
+  $('pchkLogCard').style.display = a.length ? 'block' : 'none';
+  $('pchkLog').innerHTML = a.slice(0, 10).map(function (x) {
+    return '<div class="pcRow" style="flex-wrap:wrap"><span class="badge ' + (x.ng ? 'ng' : 'ok') + '">' + (x.ng ? '불일치 ' + x.ng : '모두 일치') + '</span>' +
+      '<span class="c" style="font-family:inherit">' + esc(x.m) + ' · ' + esc(x.p) + ' · ' + x.n + '건</span><span class="t">' + esc(x.d.slice(5)) + '~' + esc(x.e) + (x.who ? ' ' + esc(x.who) : '') + '</span>' +
+      (x.bad && x.bad.length ? '<div class="hint" style="width:100%;font-size:12px;word-break:break-all">✖ ' + x.bad.map(esc).join('<br>✖ ') + '</div>' : '') + '</div>';
+  }).join('');
+}
+
 function navGo(t) {
-  if (t === 'home') goHome();
+  if (t === 'main') goMain();
+  else if (t === 'home') goHome();
+  else if (t === 'pchk') openPchk();
   else if (t === 'barcode') openBarcodePage();
-  else if (t === 'logs') { S.history = ['pg-home']; openLogs(); }
-  else { S.history = ['pg-home']; openAdmin(); }
+  else if (t === 'logs') { S.history = ['pg-main']; openLogs(); }
+  else { S.history = ['pg-main']; openAdmin(); }
 }
 /* 결과 그림을 화면 높이에 맞춰 한 화면에 보이게 */
 function fitView() {
@@ -4070,7 +4342,7 @@ function adminLogout() {
   var t = S.token; S.token = null; store('pm_adm', '');
   if (t) run('adminLogout', t).catch(function () { });
   toast('관리자에서 나왔습니다. 다음에는 비밀번호를 다시 넣어야 합니다.', 2600);
-  goHome();
+  goMain();
 }
 /* ---------- 한도견본 삭제 ---------- */
 function askDeleteSample() {
