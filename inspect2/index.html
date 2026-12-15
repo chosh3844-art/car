@@ -218,6 +218,8 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .pmenu .ic { font-size:36px; width:48px; text-align:center; flex:0 0 auto; }
   .pmenu .tt { font-size:19px; font-weight:bold; display:block; }
   .pmenu .ds { font-size:13px; color:var(--gray); display:block; margin-top:3px; }
+  #pclPh { border-radius:10px; background:#eef1f5; border:1px solid var(--line); overflow:hidden; display:flex; align-items:center; justify-content:center; text-align:center; }
+  #pclPh img { width:100%; height:100%; object-fit:contain; background:#fff; }
   .pcRef { background:#f3f7fc; border:1.5px solid var(--line); border-radius:12px; padding:12px; }
   .pcRef .pn { font-size:19px; font-weight:bold; color:var(--navy); }
   .pcBig { border-radius:16px; padding:18px 14px; text-align:center; color:#fff; margin:10px 0; }
@@ -331,7 +333,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       </div>
     </div>
     <div class="card" id="pchkLogCard" style="display:none">
-      <h2>최근 제품확인 검사 <span class="hint">(이 휴대폰)</span></h2>
+      <h2>최근 제품확인 검사 <span class="hint">(마지막 1건 · 이 휴대폰)</span></h2>
       <div id="pchkLog"></div>
     </div>
   </section>
@@ -1868,6 +1870,7 @@ function show(id, noHistory) {
   var tab = (id === 'pg-main') ? 'main' : (id === 'pg-logs') ? 'logs' : (id === 'pg-barcode' || id === 'pg-pchk' || id === 'pg-pscan') ? 'pchk' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
   document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (id === 'pg-home') renderTypeGrid();
+  if (id === 'pg-pchk') renderPchkLog();   // 뒤로 가기로 돌아와도 마지막 확인 1건 새로 표시
   if (id === 'pg-prod' && S.type) renderProducts();
   if (id === 'pg-prod' || id === 'pg-sample') setTimeout(warmCam, 300);
   window.scrollTo(0, 0);
@@ -2215,7 +2218,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-37';
+var APP_VER = '12.16-38';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3432,6 +3435,7 @@ async function bcLookup(raw, how) {
   if (products.length) {
     products.forEach(function (p) { h += bcProductCard(code, p, !r.exact.length && r.rel.length, how); });
     bcRecentAdd(code, products.join(', '));
+    bcSaveLast(code, products[0], how);
   } else {
     h = '<div class="bcMiss"><b style="color:var(--ng);font-size:17px">❓ 등록되지 않은 바코드입니다</b>' +
       '<div class="bcCode" style="margin-top:4px">' + esc(code) + '</div>' +
@@ -3439,6 +3443,7 @@ async function bcLookup(raw, how) {
       '<select id="bcLinkSel" style="margin-top:8px"><option value="">제품 선택</option>' + bcProductNames().map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select>' +
       '<button class="btn" onclick="bcLink(decodeURIComponent(\'' + jsq(code) + '\'))">이 제품에 바코드 연결</button></div>';
     bcRecentAdd(code, '');
+    bcSaveLast(code, '', how);
   }
   $('bcResult').innerHTML = h;
   S.samples.filter(function (s) { return products.indexOf(s.product) >= 0; }).forEach(function (s) { thumbInto('bt_' + s.id, s.photoId); });
@@ -3931,7 +3936,32 @@ function pchkFinish() {
   PC = { mode: '', ref: null, n: 0, ok: 0, ng: 0, list: [], start: '' };
   openPchk();
 }
+function bcSaveLast(code, product, how) {
+  var pool = S.samples.slice();
+  (S.admSamples || []).forEach(function (a) { if (!pool.some(function (x) { return x.id === a.id; })) pool.push(a); });
+  var cand = pool.filter(function (x) { return product && x.product === product && x.photoId; });
+  cand.sort(function (a, b) {   // 읽은 바코드가 등록된 견본 → 제품 견본 → 나머지
+    var sa = (codesOf(a).indexOf(code) >= 0 ? 0 : 2) + (isProdSample(a) ? 0 : 1), sb = (codesOf(b).indexOf(code) >= 0 ? 0 : 2) + (isProdSample(b) ? 0 : 1);
+    return sa - sb;
+  });
+  var sp = cand[0];
+  store('pm_bclast', JSON.stringify({ c: code, p: product || '', t: today() + ' ' + nowHM(), ph: sp ? sp.photoId : '', ty: sp ? showType(sp) : '', who: $('inspector').value.trim(), h: how || '' }));
+}
 function renderPchkLog() {
+  var x; try { x = JSON.parse(store('pm_bclast') || 'null'); } catch (e) { x = null; }
+  $('pchkLogCard').style.display = x ? 'block' : 'none';
+  if (!x) return;
+  $('pchkLog').innerHTML = '<div style="display:flex;gap:12px;align-items:flex-start">' +
+    '<div class="th" id="pclPh" style="width:110px;height:110px;flex:0 0 110px" onclick="if(this.querySelector(\'img\'))zoom(this.querySelector(\'img\').src)">' + (x.ph ? '<span class="hint">사진 불러오는 중…</span>' : '<span class="hint">사진<br>없음</span>') + '</div>' +
+    '<div style="flex:1;min-width:0">' +
+      (x.p ? '<div style="color:var(--ok);font-weight:bold">✔ 확인된 제품</div><div style="font-size:18px;font-weight:bold;color:var(--navy);margin:2px 0">' + esc(x.p) + '</div>'
+           : '<div style="color:var(--ng);font-weight:bold">❓ 등록되지 않은 바코드</div>') +
+      '<div class="bcCode" style="font-size:14px;word-break:break-all">' + esc(x.c) + '</div>' +
+      '<div class="hint" style="margin-top:4px">' + esc(x.t) + (x.who ? ' · ' + esc(x.who) : '') + (x.ty ? '<br>사진: ' + esc(x.ty) + ' 견본' : '') + '</div>' +
+    '</div></div>';
+  if (x.ph) thumbInto('pclPh', x.ph).then(function () { var el = $('pclPh'); if (el && !el.querySelector('img')) el.innerHTML = '<span class="hint">사진을 불러오지 못했습니다</span>'; });
+}
+function renderPchkLogOld() {
   var a; try { a = JSON.parse(store('pm_pchklog') || '[]'); } catch (e) { a = []; }
   $('pchkLogCard').style.display = a.length ? 'block' : 'none';
   $('pchkLog').innerHTML = a.slice(0, 10).map(function (x) {
