@@ -152,7 +152,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #cam .calbum span { font-size:12px; margin-top:4px; }
   /* ----- 화면 크기에 맞춤 (휴대폰·PDA·태블릿) ----- */
   :root { --navh: calc(66px + env(safe-area-inset-bottom, 0px)); }
-  html { -webkit-text-size-adjust:100%; }
+  html { -webkit-text-size-adjust:100%; overflow-x:hidden; }
   body { font-size:clamp(14px, 4vw, 17px); }
   header { padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; min-height:48px; }
   header h1 { font-size:clamp(15px, 4.4vw, 18px); }
@@ -207,7 +207,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .bcico { display:inline-block; width:26px; height:22px; background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 10px,transparent 10px 12px); border-radius:2px; vertical-align:middle; }
   #nav button span.bcico { color:#333; }
   #nav { transform:translateZ(0); will-change:transform; }
-  #bc { position:fixed; inset:0; background:#000; z-index:86; display:none; }
+  #bc { position:fixed; left:0; top:0; width:100vw; height:100vh; height:100dvh; overflow:hidden; background:#000; z-index:86; display:none; }
   #bcVideo { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; }
   #bc .ctop { position:absolute; left:0; right:0; top:0; display:flex; align-items:center; gap:10px; padding:12px; color:#fff; background:linear-gradient(rgba(0,0,0,.7),transparent); z-index:2; }
   #bc .ctop button { background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:20px; padding:8px 14px; font-size:15px; }
@@ -445,7 +445,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   </div>
 </div>
 <div id="bc">
-  <video id="bcVideo" playsinline muted autoplay></video>
+  <video id="bcVideo" playsinline muted autoplay poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
   <div class="ctop"><button onclick="closeBarcodeCam()">✕ 닫기</button><div class="t" id="bcTitle">바코드 스캔</div><button id="bcTorch" onclick="bcToggleTorch()" style="display:none">🔦</button></div>
   <div id="bcGuide"><i></i></div>
   <div id="bcStatus">바코드를 네모 안에 비춰 주세요</div>
@@ -2126,7 +2126,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-31';
+var APP_VER = '12.16-32';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3445,6 +3445,7 @@ async function openBarcodeCam(target) {
     if (code) bcAccept(code);
     return;
   }
+  if (NATIVE) { bcNoDetector(); return; }   // 예전 휴대폰 앱(1.3) : 앱 안 카메라는 멈출 수 있어 쓰지 않음
   if (!('BarcodeDetector' in window)) { bcNoDetector(); return; }
   try {
     var sup = await BarcodeDetector.getSupportedFormats();
@@ -3467,7 +3468,8 @@ async function openBarcodeCam(target) {
       store('pm_camok', '1');
     }
     var v = $('bcVideo'); v.srcObject = CAM.stream;
-    await v.play().catch(function () { });
+    var playOk = await Promise.race([v.play().then(function () { return true; }, function () { return false; }), sleep(8000).then(function () { return false; })]);
+    if (!playOk && !(v.readyState >= 2 && v.videoWidth)) throw { name: 'PlayTimeout' };
     try {
       var cap = CAM.track.getCapabilities ? CAM.track.getCapabilities() : {};
       if (cap.focusMode && cap.focusMode.indexOf('continuous') >= 0) CAM.track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () { });
