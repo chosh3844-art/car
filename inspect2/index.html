@@ -151,7 +151,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #cam .calbum span { font-size:12px; margin-top:4px; }
   /* ----- 화면 크기에 맞춤 (휴대폰·PDA·태블릿) ----- */
   :root { --navh: calc(66px + env(safe-area-inset-bottom, 0px)); }
-  html, body { -webkit-text-size-adjust:100%; overflow-x:hidden; max-width:100%; }
+  html, body { -webkit-text-size-adjust:100%; overflow-x:clip; max-width:100%; }
   main, .page, .card { max-width:100%; min-width:0; }
   .card, .item, .grow, .msg { overflow-wrap:anywhere; word-break:break-word; }
   body { font-size:clamp(14px, 4vw, 17px); }
@@ -219,6 +219,8 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .pmenu .ic { font-size:36px; width:48px; text-align:center; flex:0 0 auto; }
   .pmenu .tt { font-size:19px; font-weight:bold; display:block; }
   .pmenu .ds { font-size:13px; color:var(--gray); display:block; margin-top:3px; }
+  /* 견본관리 윗부분(포장재/제품 · 찾기 · 등록 · 종류 탭)은 내려도 계속 보이게 */
+  #admTop { position:sticky; top:var(--hdrh, 64px); z-index:15; background:var(--bg); margin:-4px -2px 0; padding:8px 2px 6px; box-shadow:0 6px 8px -8px rgba(0,0,0,.25); }
   .admGrp { background:#fff; border:1px solid var(--line); border-radius:12px; margin:8px 0; overflow:hidden; }
   .admHead { display:flex; align-items:center; gap:10px; padding:12px; cursor:pointer; }
   .admHead:active { background:#e8f1fb; }
@@ -441,10 +443,14 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 
   <!-- ===== 관리자 ===== -->
   <section class="page" id="pg-admin">
-    <div class="tabs" id="admKind" style="margin-bottom:10px"></div>
-    <button class="btn sky" id="admNewBtn" onclick="openSampleForm(null)">＋ 새 한도견본 등록</button>
-    <input id="admSearch" placeholder="제품명으로 찾기" oninput="renderAdmin()" style="margin-top:10px">
-    <div class="tabs" id="admTabs"></div>
+    <div id="admTop">
+      <div class="tabs" id="admKind" style="margin-bottom:8px"></div>
+      <div class="row" style="gap:8px">
+        <input id="admSearch" placeholder="제품명으로 찾기" oninput="renderAdmin()" style="margin:0">
+        <button class="btn sky" id="admNewBtn" onclick="openSampleForm(null)" style="margin:0;flex:0 0 auto;width:auto;padding:10px 14px;white-space:nowrap">＋ 새 등록</button>
+      </div>
+      <div class="tabs" id="admTabs" style="margin-bottom:0"></div>
+    </div>
     <div id="admList"></div>
     <div class="card" style="margin-top:16px">
       <h2>월별 검사대장 엑셀</h2>
@@ -2309,7 +2315,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-44';
+var APP_VER = '12.16-45';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -4431,6 +4437,9 @@ function logDetail(i) {
   r.photoIds.forEach(function (p, k) { fillImg('mdR' + k, p, '사진 없음'); });
 }
 function closeModal() { $('modal').style.display = 'none'; }
+/* 상단 제목줄 높이 → 견본관리 윗부분이 그 바로 아래에 붙게 */
+function hdrH() { try { var h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hdrh', h.offsetHeight + 'px'); } catch (e) { } }
+window.addEventListener('resize', hdrH); setTimeout(hdrH, 0); setTimeout(hdrH, 800);
 /* 많이 내려가면 '맨 위로' 버튼 보이기 */
 window.addEventListener('scroll', function () { var b = $('toTop'); if (b) b.style.display = window.pageYOffset > 600 ? 'block' : 'none'; }, { passive: true });
 /* ---------- 검사 기록 삭제 (관리자만) ---------- */
@@ -4567,7 +4576,8 @@ function renderAdmin() {
   $('admKind').innerHTML = ['포장재', '제품'].map(function (k) {
     return '<button class="' + ((S.admKind || '포장재') === k ? 'on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장재' ? '📦 포장재 한도견본' : '🔍 제품 견본') + '</button>';
   }).join('');
-  $('admNewBtn').textContent = prod ? '＋ 새 제품 견본 등록' : '＋ 새 한도견본 등록';
+  $('admNewBtn').textContent = '＋ 새 등록';
+  $('admSearch').placeholder = prod ? '제품명·바코드로 찾기 (제품 견본)' : '제품명·바코드로 찾기 (한도견본)';
   var subs = prod ? ['전체', '지박스', '상표', '미사용', '사진 없음'] : ['전체'].concat(TYPES).concat(['미사용', '사진 없음']);
   if (subs.indexOf(S.admType) < 0) S.admType = '전체';
   $('admTabs').innerHTML = subs.map(function (t) {
