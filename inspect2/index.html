@@ -183,6 +183,10 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .result-sum { margin:6px 0; gap:6px; }
   .result-sum div { padding:6px 2px; font-size:11px; }
   .result-sum b { font-size:18px; }
+  #diffList { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:6px 0; }
+  #diffList button { display:flex; align-items:center; gap:5px; min-width:0; min-height:42px; padding:4px 5px; border:1px solid #f1b5b5; border-radius:10px; background:#fff; color:#333; font-family:inherit; font-size:12.5px; letter-spacing:-.4px; white-space:nowrap; }
+  #diffList button:active { background:#fdeaea; }
+  #diffList b { flex:0 0 auto; min-width:20px; padding:2px 3px; border-radius:6px; background:#ff1744; color:#fff; text-align:center; }
   #cmpMsg .msg { margin-top:4px; padding:7px 10px; font-size:13px; }
   #ocrBox .msg { margin-top:4px; padding:7px 10px; font-size:13px; display:flex; align-items:center; gap:8px; }
   #ocrBox .msg span { flex:1; }
@@ -2356,7 +2360,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-58';
+var APP_VER = '12.16-59';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3281,6 +3285,7 @@ function rerunDiff(noDraw) {
   if (c.excl.length && (!c.Bx || c.BxOf !== c.B)) { c.Bx = applyExcl(c.B, c.W, c.H, c.excl, c.sampleQuad, c.sCw, c.sCh); c.BxOf = c.B; }   // 비교 크기를 바꾸면 다시 계산
   var r = computeDiffData(c.A, c.excl.length ? c.Bx : c.B, c.W, c.H, $('sens').value);
   c.res = r;
+  if (r.ok) r.boxes = readOrder(r.boxes, c.H);   // 번호는 위에서 아래, 왼쪽에서 오른쪽 순서
   var sum = '', m = '';
   if (!r.ok) {
     sum = '<div><b class="ng">-</b>비교 불가</div>' + sensCell();
@@ -3290,7 +3295,7 @@ function rerunDiff(noDraw) {
       '<div><b class="' + (r.rate >= 1 ? 'ng' : 'ok') + '">' + r.rate + '%</b>차이 면적</div>' +
       sensCell();
     if (r.rate >= 12) m = '<div class="msg warn">차이가 너무 넓게 나왔습니다. 위치가 잘못 맞춰졌거나 다른 자재일 수 있습니다. [번갈아 보기]로 확인하고, 이상하면 [✋ 모서리 직접 맞추기]를 눌러 주세요.</div>';
-    else if (r.count) m = '<div class="msg ng">빨간 네모 <b>' + r.count + '곳</b>이 견본과 다릅니다. 그림을 눌러 확인하세요.</div>';
+    else if (r.count) m = '<div class="msg ng">빨간 네모 <b>' + r.count + '곳</b>이 견본과 다릅니다. 아래 번호를 누르면 견본과 나란히 크게 보입니다.</div>';
     else m = '<div class="msg ok">✔ 한도견본과 다른 곳을 찾지 못했습니다.</div>';
     var sh = c.sharp || (c.sharp = sharpness(c.B, c.W, c.H) / Math.max(1e-6, sharpness(c.A, c.W, c.H)));
     if (sh < 0.4) m = '<div class="msg warn">⚠ 사진이 <b>흐립니다</b>(선명도 ' + Math.round(sh * 100) + '%) — 초점을 맞춰 📷 다시 찍어 주세요.</div>' + m;
@@ -3300,12 +3305,12 @@ function rerunDiff(noDraw) {
     else if (r.blurMatch <= -1.2) m = '<div class="msg warn">⚠ <b>한도견본 사진이 흐립니다.</b> 흐린 정도를 맞춰 비교했습니다. [견본 등록관리]에서 견본을 선명하게 다시 찍으면 더 정밀해집니다.</div>' + m;
     if (r.glareRate > 0.01) m = '<div class="msg warn">⚠ <b>빛 반사</b>로 하얗게 날아간 부분(' + Math.round(r.glareRate * 100) + '%)은 비교에서 뺐습니다.' + (r.glareRate > 0.05 ? ' 반사가 넓으니 각도를 바꿔 📷 다시 찍는 것을 권합니다.' : '') + '</div>' + m;
     // 차이 위치 목록 (번호 · 대략 위치)
-    if (r.count && r.count < 12) {
+    if (r.count) {
       var pos = function (b) {
         var cx = (b.x + b.w / 2) / c.W, cy = (b.y + b.h / 2) / c.H;
-        return (cy < 0.33 ? '위' : cy > 0.67 ? '아래' : '가운데') + ' ' + (cx < 0.33 ? '왼쪽' : cx > 0.67 ? '오른쪽' : '가운데');
+        return ((cy < 0.33 ? '위' : cy > 0.67 ? '아래' : '가운데') + ' ' + (cx < 0.33 ? '왼쪽' : cx > 0.67 ? '오른쪽' : '가운데')).replace('가운데 가운데', '한가운데');
       };
-      m += '<div class="hint" style="margin:-2px 0 4px">' + r.boxes.slice(0, 8).map(function (b, k) { return '<b>' + (k + 1) + '</b> ' + pos(b).replace('가운데 가운데', '한가운데'); }).join(' · ') + ' — 그림을 누르면 크게 보입니다</div>';
+      m += '<div id="diffList">' + r.boxes.map(function (b, k) { return '<button onclick="zoomDiff(' + k + ')"><b>' + (k + 1) + '</b>' + pos(b) + '</button>'; }).join('') + '</div>';
     }
 
   }
@@ -3329,22 +3334,59 @@ function renderDiffCanvas() {
   g.drawImage(c.aligned, 0, 0);
   if (r && r.ok) {
     var gr = r.grid;
-    g.fillStyle = 'rgba(255,0,0,0.28)';
+    g.fillStyle = 'rgba(255,0,0,0.13)';   // 옅게 칠해 아래 글자·무늬가 보이게
     for (var i = 0; i < gr.mask.length; i++) if (gr.mask[i]) g.fillRect((i % gr.gw) * gr.bs, Math.floor(i / gr.gw) * gr.bs, gr.bs, gr.bs);
-    var lw = Math.max(3, Math.round(c.W / 220));
+    var mxL = Math.max(c.W, c.H), lw = Math.max(2, Math.round(mxL / 300)), p = lw * 2, fs = Math.max(16, Math.round(mxL / 28)), lh = Math.round(fs * 1.15);
     g.lineWidth = lw; g.strokeStyle = '#ff1744';
-    g.font = 'bold ' + Math.max(16, Math.round(c.W / 32)) + 'px sans-serif';
-    r.boxes.forEach(function (b, k) {
-      var p = lw * 2;
-      g.strokeRect(b.x - p, b.y - p, b.w + 2 * p, b.h + 2 * p);
-      var tx = Math.max(2, b.x - p), ty = Math.max(Math.round(c.W / 32), b.y - p - 4);
-      g.fillStyle = '#ff1744'; g.fillRect(tx, ty - Math.round(c.W / 32), Math.round(c.W / 22), Math.round(c.W / 30) + 4);
-      g.fillStyle = '#fff'; g.fillText(String(k + 1), tx + 4, ty);
+    g.font = 'bold ' + fs + 'px sans-serif';
+    var hit = function (u, v) { return u.x < v.x + v.w && v.x < u.x + u.w && u.y < v.y + v.h && v.y < u.y + u.h; };
+    var frames = r.boxes.map(function (b) { return { x: b.x - p, y: b.y - p, w: b.w + 2 * p, h: b.h + 2 * p }; }), tags = [];
+    frames.forEach(function (f) { g.strokeRect(f.x, f.y, f.w, f.h); });
+    // 번호표 : 그림 밖으로 나가지 않고, 다른 네모·번호표를 가리지 않는 자리(위 → 아래 → 왼쪽 → 오른쪽)에 붙임
+    frames.forEach(function (f, k) {
+      var tw = Math.round(g.measureText(String(k + 1)).width + fs * 0.5);
+      var inX = function (x) { return clampi(x, 0, Math.max(0, c.W - tw)); }, inY = function (y) { return clampi(y, 0, Math.max(0, c.H - lh)); };
+      var cand = [[f.x, f.y - lh], [f.x + f.w - tw, f.y - lh], [f.x, f.y + f.h], [f.x + f.w - tw, f.y + f.h], [f.x - tw, f.y], [f.x + f.w, f.y]]
+        .map(function (q) { return { x: inX(q[0]), y: inY(q[1]), w: tw, h: lh }; });
+      var bad = cand.map(function (t) { return tags.filter(function (o) { return hit(t, o); }).length * 10 + frames.filter(function (o) { return hit(t, { x: o.x + 1, y: o.y + 1, w: o.w - 2, h: o.h - 2 }); }).length; });
+      var t = cand[bad.indexOf(Math.min.apply(null, bad))];
+      tags.push(t);
+      g.fillStyle = '#ff1744'; g.fillRect(t.x, t.y, t.w, t.h);
+      g.fillStyle = '#fff'; g.fillText(String(k + 1), t.x + fs * 0.25, t.y + fs * 0.95);
     });
   }
   if (c.excl && c.excl.length && !c.sampleQuad) c.excl.forEach(function (q, k) { exRect(g, q.x * c.W, q.y * c.H, q.w * c.W, q.h * c.H, String(k + 1)); });
   return cv;
 }
+/* 차이 번호 순서 : 위에서 아래로, 같은 높이는 왼쪽에서 오른쪽으로 */
+function readOrder(list, H) {
+  var cy = function (b) { return b.y + b.h / 2; }, rows = [];
+  list.slice().sort(function (a, b) { return cy(a) - cy(b); }).forEach(function (b) {
+    var l = rows[rows.length - 1];
+    if (l && cy(b) - l.y <= H * 0.12) l.v.push(b); else rows.push({ y: cy(b), v: [b] });
+  });
+  return rows.reduce(function (o, l) { return o.concat(l.v.sort(function (a, b) { return a.x + a.w / 2 - b.x - b.w / 2; })); }, []);
+}
+/* 차이 한 곳을 한도견본·입고품 나란히 크게 보기 */
+function diffPair(k) {
+  var c = S.cmp, b = c.res.boxes[k], mg = Math.max(Math.max(c.W, c.H) * 0.05, Math.max(b.w, b.h) * 0.5);
+  var x0 = Math.max(0, Math.round(b.x - mg)), y0 = Math.max(0, Math.round(b.y - mg));
+  var w = Math.min(c.W, Math.round(b.x + b.w + mg)) - x0, h = Math.min(c.H, Math.round(b.y + b.h + mg)) - y0;
+  var side = h > w, z = side ? Math.min(490 / w, 1500 / h) : Math.min(1000 / w, 800 / h), W = Math.round(w * z), H = Math.round(h * z);
+  var bar = 52, gap = 16, minW = side ? 250 : 480, cw = Math.max(W, minW), o = document.createElement('canvas');
+  o.width = side ? cw * 2 + gap : cw; o.height = side ? H + bar : (H + bar) * 2 + gap;
+  var g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height);
+  [[c.ref, '한도견본', '#1f6fb5'], [c.aligned, '입고품 ' + (k + 1) + '번', '#d32f2f']].forEach(function (v, n) {
+    var ox = side ? n * (cw + gap) : 0, oy = side ? 0 : n * (H + bar + gap), ix = ox + Math.round((cw - W) / 2);
+    g.fillStyle = v[2]; g.fillRect(ox, oy, cw, bar);
+    g.fillStyle = '#fff'; g.font = 'bold 32px sans-serif'; g.fillText(v[1], ox + 14, oy + 37);
+    g.drawImage(v[0], x0, y0, w, h, ix, oy + bar, W, H);
+    g.strokeStyle = '#ff1744'; g.lineWidth = 4;
+    g.strokeRect(ix + (b.x - x0) * z - 4, oy + bar + (b.y - y0) * z - 4, b.w * z + 8, b.h * z + 8);
+  });
+  return o;
+}
+function zoomDiff(k) { var c = S.cmp; if (c && c.res && c.res.ok && c.res.boxes[k]) zoom(diffPair(k).toDataURL('image/jpeg', 0.92)); }
 function stopBlink() { if (S.blinkTimer) { clearInterval(S.blinkTimer); S.blinkTimer = null; } }
 function drawView() {
   if (!S.cmp) return;
@@ -3356,15 +3398,15 @@ function drawView() {
     // 찍은 사진 전체 (잘림 없이)
     cv.width = S.photoCanvas.width; cv.height = S.photoCanvas.height;
     cv.getContext('2d').drawImage(S.photoCanvas, 0, 0);
-    $('viewLbl').textContent = '찍은 원본 사진 (전체)'; $('viewBox').style.borderColor = '#888';
+    $('viewLbl').textContent = '찍은 원본 사진 (전체)'; $('viewLbl').style.display = ''; $('viewBox').style.borderColor = '#888';
     cv.onclick = function () { zoom(S.photo); };
     fitView();
     return;
   }
   cv.width = c.W; cv.height = c.H;
   var g = cv.getContext('2d');
-  var put = function (src, lbl, color) { g.drawImage(src, 0, 0, c.W, c.H); $('viewLbl').textContent = lbl; $('viewBox').style.borderColor = color; };
-  if (S.view === 'diff') put(renderDiffCanvas(), '입고품 (빨간 네모 = 다른 곳)', '#ff1744');
+  var put = function (src, lbl, color) { g.drawImage(src, 0, 0, c.W, c.H); $('viewLbl').textContent = lbl; $('viewLbl').style.display = lbl ? '' : 'none'; $('viewBox').style.borderColor = color; };
+  if (S.view === 'diff') put(renderDiffCanvas(), '', '#ff1744')   /* 안내 글자가 번호를 가리지 않게 비움 */;
   else if (S.view === 'sample') put(c.ref, '한도견본', '#2b8fd6');
   else if (S.view === 'photo') put(c.aligned, '입고품 (위치 맞춤)', '#f2a33a');
   else {
@@ -3373,7 +3415,14 @@ function drawView() {
     tick(); S.blinkTimer = setInterval(tick, 700);
   }
   fitView();
-  cv.onclick = function () { stopBlink(); zoom(S.view === 'diff' ? renderDiffCanvas().toDataURL('image/jpeg', 0.9) : cv.toDataURL('image/jpeg', 0.9)); if (S.view === 'blink') drawView(); };
+  cv.onclick = function (e) {
+    if (S.view === 'diff' && c.res && c.res.ok) {   // 빨간 네모를 누르면 그곳만 견본과 나란히 크게
+      var rc = cv.getBoundingClientRect(), k = c.W / rc.width, x = (e.clientX - rc.left) * k, y = (e.clientY - rc.top) * k, tol = 10 * k, hitK = -1, ar = Infinity;
+      c.res.boxes.forEach(function (b, n) { if (x >= b.x - tol && x <= b.x + b.w + tol && y >= b.y - tol && y <= b.y + b.h + tol && b.w * b.h < ar) { ar = b.w * b.h; hitK = n; } });
+      if (hitK >= 0) { zoomDiff(hitK); return; }
+    }
+    stopBlink(); zoom(S.view === 'diff' ? renderDiffCanvas().toDataURL('image/jpeg', 0.9) : cv.toDataURL('image/jpeg', 0.9)); if (S.view === 'blink') drawView();
+  };
 }
 function makeResultImage() {
   var c = S.cmp;
@@ -4147,7 +4196,7 @@ function fitView() {
   if (!cv.width) return;
   var top = box.getBoundingClientRect().top + window.scrollY;
   var nav = $('nav').offsetHeight, act = document.querySelector('.actbar').offsetHeight;
-  var below = $('resultSum').offsetHeight + $('cmpMsg').offsetHeight + $('ocrBox').offsetHeight + 30;   // 요약·안내·민감도 줄
+  var below = $('resultSum').offsetHeight + $('cmpMsg').offsetHeight - ($('diffList') ? $('diffList').offsetHeight : 0) + $('ocrBox').offsetHeight + 30;   // 요약·안내·민감도 줄
   var avail = Math.max(160, window.innerHeight - top - nav - act - below);
   var bw = box.clientWidth, h = bw * cv.height / cv.width;
   if (h > avail) { cv.style.height = avail + 'px'; cv.style.width = (avail * cv.width / cv.height) + 'px'; }
