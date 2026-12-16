@@ -551,7 +551,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   <button data-tab="home" onclick="navGo('home')"><span>📦</span>포장재<br>입고검사</button>
   <button data-tab="pchk" onclick="navGo('pchk')"><span>🔍</span>제품확인<br>검사</button>
   <button data-tab="logs" onclick="navGo('logs')"><span>📋</span>기록</button>
-  <button data-tab="admin" onclick="navGo('admin')"><span>🔒</span>견본관리</button>
+  <button data-tab="admin" onclick="navGo('admin')"><span>🔒</span>견본<br>등록관리</button>
 </nav>
 <div id="cam">
   <video id="camVideo" playsinline muted autoplay></video>
@@ -1832,7 +1832,7 @@ var S = {
 };
 var PAGE_TITLE = {
   'pg-main': '포장재 입고검사 · 제품확인 검사', 'pg-home': '포장재 입고검사', 'pg-pchk': '제품확인 검사', 'pg-pscan': '제품확인 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
-  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '견본 관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 확인'
+  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '견본 등록관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 확인'
 };
 
 /* ======================= 공통 도우미 ======================= */
@@ -2283,7 +2283,7 @@ async function init() {
     inAppCheck();
     $('fac').textContent = S.factory;
     renderTypeGrid(); renderPchkCnt();
-    if (!S.samples.length) msg('homeMsg', 'warn', '등록된 한도견본이 없습니다. [견본관리]에서 먼저 견본을 등록해 주세요.');
+    if (!S.samples.length) msg('homeMsg', 'warn', '등록된 한도견본이 없습니다. [견본 등록관리]에서 먼저 견본을 등록해 주세요.');
   } catch (e) {
     msg('homeMsg', 'ng', '자료를 불러오지 못했습니다: ' + esc(errText(e)) + '<br>화면을 새로 고쳐 주세요.');
   } finally { busy(false); }
@@ -2326,7 +2326,7 @@ function openType(t) {
   var nm = $('inspector').value.trim();
   if (!nm) { toast('처음 화면 맨 위에 검사자 이름을 먼저 입력해 주세요.', 3500); goMain(); setTimeout(function () { $('inspector').focus(); }, 300); return; }
   store('pm_inspector', nm);
-  if (!S.samples.some(function (s) { return s.type === t && !isProdSample(s); })) { toast(t + '에 등록된 한도견본이 없습니다.\n[견본관리]에서 먼저 등록해 주세요.', 4000); return; }
+  if (!S.samples.some(function (s) { return s.type === t && !isProdSample(s); })) { toast(t + '에 등록된 한도견본이 없습니다.\n[견본 등록관리]에서 먼저 등록해 주세요.', 4000); return; }
   S.type = t;
   $('prodSearch').value = '';
   $('prodTitle').textContent = (TYPE_ICON[t] || '') + ' ' + t;
@@ -2356,7 +2356,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-56';
+var APP_VER = '12.16-57';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3297,7 +3297,7 @@ function rerunDiff(noDraw) {
     // 어두운 사진 · 빛 반사 안내
     if (r.bright != null && r.bright < 70) m = '<div class="msg warn">⚠ 사진이 <b>어둡습니다</b> — 차이가 잘못 표시될 수 있습니다. 밝은 곳에서 찍거나 🔦 조명을 켜고 📷 다시 찍어 주세요.</div>' + m;
     if (r.blurMatch >= 1.2) m = '<div class="msg warn">⚠ 찍은 사진이 한도견본보다 <b>흐립니다</b>(초점·흔들림). 흐린 정도를 맞춰 비교했지만, 아주 작은 차이는 놓칠 수 있습니다. 정확하게 보려면 초점을 맞춰 📷 다시 찍어 주세요.</div>' + m;
-    else if (r.blurMatch <= -1.2) m = '<div class="msg warn">⚠ <b>한도견본 사진이 흐립니다.</b> 흐린 정도를 맞춰 비교했습니다. [견본 관리]에서 견본을 선명하게 다시 찍으면 더 정밀해집니다.</div>' + m;
+    else if (r.blurMatch <= -1.2) m = '<div class="msg warn">⚠ <b>한도견본 사진이 흐립니다.</b> 흐린 정도를 맞춰 비교했습니다. [견본 등록관리]에서 견본을 선명하게 다시 찍으면 더 정밀해집니다.</div>' + m;
     if (r.glareRate > 0.01) m = '<div class="msg warn">⚠ <b>빛 반사</b>로 하얗게 날아간 부분(' + Math.round(r.glareRate * 100) + '%)은 비교에서 뺐습니다.' + (r.glareRate > 0.05 ? ' 반사가 넓으니 각도를 바꿔 📷 다시 찍는 것을 권합니다.' : '') + '</div>' + m;
     // 차이 위치 목록 (번호 · 대략 위치)
     if (r.count && r.count < 12) {
@@ -3313,7 +3313,7 @@ function rerunDiff(noDraw) {
   var big = Math.max(c.W, c.H);
   var lim = S.cmpLim, why = '';
   if (big < cmpMax() - 40 && lim) {
-    if (lim.s <= lim.p + 20) why = '<br>⚠ <b>한도견본 사진이 작아서</b>(' + lim.s.toLocaleString() + '픽셀) 더 정밀하게 비교할 수 없습니다. [견본 관리]에서 견본을 <b>화면에 가득 차게 다시 촬영</b>하면 정밀해집니다.';
+    if (lim.s <= lim.p + 20) why = '<br>⚠ <b>한도견본 사진이 작아서</b>(' + lim.s.toLocaleString() + '픽셀) 더 정밀하게 비교할 수 없습니다. [견본 등록관리]에서 견본을 <b>화면에 가득 차게 다시 촬영</b>하면 정밀해집니다.';
     else why = '<br>⚠ 자재가 사진에 작게 찍혀서 더 정밀하게 비교할 수 없습니다. <b>조금 더 가까이</b>(자재가 화면에 가득 차게) 찍어 주세요.';
   }
   m += '<div class="hint" style="margin:0 0 4px">비교 크기 ' + big.toLocaleString() + '픽셀' + (big > 1850 ? ' · <b>정밀 비교</b>' : '') + (sensPct($('sens').value) >= 85 || big < 1100 ? why : '') + '</div>';
@@ -3553,7 +3553,7 @@ function bcHint() {
   if (el.innerHTML && !el.querySelector('.bcNone')) return;
   var any = S.samples.some(function (s) { return sampleMeta(s).c.length; }) || Object.keys(bcLocal()).length;
   el.innerHTML = (S.samples.length && !any)
-    ? '<div class="msg warn bcNone">아직 <b>바코드가 등록된 한도견본이 없습니다.</b><br>[견본 관리]에서 견본을 열어 <b>제품 바코드</b> 칸에 스캔해 넣고 저장해 주세요.</div>'
+    ? '<div class="msg warn bcNone">아직 <b>바코드가 등록된 한도견본이 없습니다.</b><br>[견본 등록관리]에서 견본을 열어 <b>제품 바코드</b> 칸에 스캔해 넣고 저장해 주세요.</div>'
     : '';
 }
 function bcManual() {
@@ -4000,7 +4000,7 @@ function pchkRefForm() {
     (names.length
       ? '<select id="pcSel"><option value="">바코드가 등록된 제품 고르기</option>' + names.map(function (n) { return '<option' + (n === last ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
         '<button class="btn" onclick="pchkUseSel()">이 제품으로 검사 시작</button>'
-      : '<div class="msg warn" style="margin:0 0 8px">바코드가 등록된 제품이 아직 없습니다. 아래처럼 <b>정상 제품을 먼저 한 번 스캔</b>해서 기준으로 쓰거나, [견본 관리]에서 제품 바코드를 등록해 주세요.</div>') +
+      : '<div class="msg warn" style="margin:0 0 8px">바코드가 등록된 제품이 아직 없습니다. 아래처럼 <b>정상 제품을 먼저 한 번 스캔</b>해서 기준으로 쓰거나, [견본 등록관리]에서 제품 바코드를 등록해 주세요.</div>') +
     '<button class="btn line" onclick="pchkRefScan()">📷 정상 제품을 스캔해서 기준으로 정하기</button>';
 }
 function pchkUseSel() {
@@ -4671,7 +4671,7 @@ function renderAdmin() {
   var prod = S.admKind === '제품';
   $('pg-admin').classList.toggle('prod', prod);
   $('admKind').innerHTML = ['포장재', '제품'].map(function (k) {
-    return '<button class="' + (k === '제품' ? 'k1' : 'k0') + ((S.admKind || '포장재') === k ? ' on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장재' ? '📦 포장재 한도견본' : '🔍 제품 견본') + '</button>';
+    return '<button class="' + (k === '제품' ? 'k1' : 'k0') + ((S.admKind || '포장재') === k ? ' on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장재' ? '📦 포장재 등록' : '🔍 제품 등록') + '</button>';
   }).join('');
   $('admNewBtn').textContent = '＋ 새 등록';
   $('admSearch').placeholder = '제품명·바코드로 찾기';
