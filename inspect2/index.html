@@ -221,9 +221,10 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .mainmenu .ds { font-size:14px; opacity:.9; display:block; margin-top:4px; line-height:1.4; }
   .mm-in { background:linear-gradient(135deg,#2d5196,#1a3060); }
   .mm-pd { background:linear-gradient(135deg,#1e9e5a,#14703f); }
-  .mainmenu .mm-qr { background:#fff; color:var(--navy); border:2px solid var(--navy); padding:13px 18px; }
-  .mainmenu .mm-qr .ic { font-size:36px; }
-  .mainmenu .mm-qr .tt { font-size:19px; }
+  /* 앱 설치 QR코드 : 관리자로 로그인한 휴대폰에서만, 처음 화면 오른쪽 아래에 작게 */
+  #qrBtn { display:none; position:fixed; right:14px; bottom:calc(var(--navh) + 14px); z-index:58; background:#fff; color:var(--navy); border:1.5px solid var(--navy); border-radius:99px; padding:9px 13px; font-size:13px; font-weight:bold; font-family:inherit; box-shadow:0 3px 10px rgba(0,0,0,.2); }
+  #qrBtn.on { display:block; }
+  body.insOn #qrBtn { bottom:calc(var(--navh) + 68px); }
   #iqQr { display:block; width:100%; max-width:270px; margin:4px auto 8px; }
   .pmenu { display:flex; flex-direction:column; gap:10px; }
   .pmenu button { display:flex; align-items:center; gap:14px; text-align:left; border:1.5px solid var(--line); background:#fff; border-radius:14px; padding:16px 14px; font-family:inherit; color:var(--navy); }
@@ -235,7 +236,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #typeGrid button:active { background:linear-gradient(180deg,#2d5196,#1a3060); transform:translateY(4px); box-shadow:0 1px 0 #13264d, 0 2px 5px rgba(20,40,80,.28); }
   #typeGrid button small { color:#263238; background:#fff; border-radius:99px; padding:3px 9px; margin-top:3px; font-weight:bold; line-height:1.3; }
   #typeGrid button small.none { background:rgba(255,255,255,.16); color:#fff; font-weight:normal; }
-  /* 견본 관리 : 포장재 = 남색, 제품 = 초록 (그 밖의 색은 쓰지 않음) */
+  /* 견본 관리 : 포장자재 = 남색, 제품 = 초록 (그 밖의 색은 쓰지 않음) */
   #pg-admin { --th:#1f3864; --thBg:linear-gradient(135deg,#2d5196,#1a3060); --thSoft:#e3ebf7; --thLine:#c3d2ea; }
   #pg-admin.prod { --th:#0b6e4f; --thBg:linear-gradient(135deg,#0b6e4f,#14875f); --thSoft:#dff1ea; --thLine:#b5dccd; }
   #admKind button { border:0; font-weight:bold; }
@@ -257,7 +258,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #pchkCnt { font-weight:bold; }
   #pchkCnt:empty { display:none; }
   .pmenu .ds { font-size:13px; color:var(--gray); display:block; margin-top:3px; }
-  /* 견본관리 윗부분(포장재/제품 · 찾기 · 등록 · 종류 탭)은 내려도 계속 보이게 */
+  /* 견본관리 윗부분(포장자재/제품 · 찾기 · 등록 · 종류 탭)은 내려도 계속 보이게 */
   #admTop { position:sticky; top:var(--hdrh, 64px); z-index:15; background:var(--bg); margin:-4px -2px 0; padding:8px 2px 6px; box-shadow:0 6px 8px -8px rgba(0,0,0,.25); }
   .admGrp { background:#fff; border:1px solid var(--line); border-radius:12px; margin:8px 0; overflow:hidden; }
   .admHead { display:flex; align-items:center; gap:10px; padding:12px; cursor:pointer; }
@@ -322,7 +323,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 <body>
 <header>
   <button class="back" id="backBtn" onclick="goBack()">‹</button>
-  <h1 id="title">포장재 입고검사 · 제품확인 검사</h1>
+  <h1 id="title">포장자재 입고검사 · 제품품목 검사</h1>
   <div class="fac" id="fac"></div>
 </header>
 
@@ -338,24 +339,21 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div class="mainmenu">
       <button class="mm-in" onclick="goHome()">
         <span class="ic">📦</span>
-        <span><span class="tt">포장재 입고검사</span><span class="ds">주상표·보조상표·지박스·왕관을<br>한도견본 사진과 자동 비교</span></span>
+        <span><span class="tt">포장자재 입고검사</span><span class="ds">주상표·보조상표·지박스·왕관을<br>한도견본 사진과 자동 비교</span></span>
       </button>
       <button class="mm-pd" onclick="openPchk()">
         <span class="ic">🔍</span>
-        <span><span class="tt">제품확인 검사</span><span class="ds">지박스·상표의 바코드·QR을 읽어<br>맞는 제품인지 확인</span></span>
-      </button>
-      <button class="mm-qr" onclick="openInstallQr()">
-        <span class="ic">📲</span>
-        <span><span class="tt">앱 설치 QR코드</span><span class="ds">관리자만 볼 수 있습니다</span></span>
+        <span><span class="tt">제품품목 검사</span><span class="ds">지박스·상표의 바코드·QR을 읽어<br>맞는 제품인지 확인</span></span>
       </button>
     </div>
     <div id="mainMsg"></div>
+    <button id="qrBtn" onclick="openInstallQr()">📲 앱 설치 QR</button>
   </section>
 
   <!-- ===== 포장자재 입고검사 (종류 고르기) ===== -->
   <section class="page" id="pg-home">
     <div class="card">
-      <h2 style="font-size:18px">📷 비교할 포장자재를 고르세요</h2>
+      <h2 style="font-size:18px">📷 입고검사할 포장자재를 고르세요</h2>
       <div class="hint" style="margin:-6px 0 8px">종류 → 제품명 → 촬영하면 한도견본과 자동 비교합니다.</div>
       <div class="typegrid" id="typeGrid"></div>
       <div class="tip">📌 같은 면·같은 방향으로, 자재 전체가 들어오게, 반사 없이 밝은 곳에서 찍어 주세요.</div>
@@ -388,14 +386,14 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   <!-- ===== 제품 검사 메뉴 ===== -->
   <section class="page" id="pg-pchk">
     <div class="card">
-      <h2 style="font-size:18px">🔍 제품확인 검사 <span class="hint">(바코드·QR 겸용)</span></h2>
+      <h2 style="font-size:18px">🔍 제품품목 검사 <span class="hint">(바코드·QR 겸용)</span></h2>
       <div class="hint" style="margin:-4px 0 10px">지박스·상표의 바코드·QR을 읽으면 어떤 제품인지 알려 줍니다.</div>
       <div class="pmenu">
         <button id="pchkBtn" onclick="S.history=['pg-main','pg-pchk'];openBarcodePage(true)"><span class="ic"><span class="bcico" style="color:#fff"></span></span><span><span class="tt">바코드로 확인 <span style="font-size:15px">(지박스·상표)</span></span><span class="ds">어떤 제품의 바코드인지만 알아보기</span><span class="ds" id="pchkCnt"></span></span><span class="go">👆 눌러서 바코드 확인 시작 <span style="font-size:22px;line-height:1">›</span></span></button>
       </div>
     </div>
     <div class="card" id="pchkLogCard" style="display:none">
-      <h2>최근 제품확인 검사 <span class="hint">(마지막 1건 · 이 휴대폰)</span></h2>
+      <h2>최근 제품품목 검사 <span class="hint">(마지막 1건 · 이 휴대폰)</span></h2>
       <div id="pchkLog"></div>
     </div>
   </section>
@@ -494,19 +492,13 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div id="admTop">
       <div class="tabs" id="admKind" style="margin-bottom:8px"></div>
       <div class="row" style="gap:8px">
-        <input id="admSearch" placeholder="제품명으로 찾기" oninput="renderAdmin()" style="margin:0">
-        <button class="btn sky" id="admNewBtn" onclick="openSampleForm(null)" style="margin:0;flex:0 0 auto;width:auto;padding:10px 14px;white-space:nowrap">＋ 새 등록</button>
+        <input id="admSearch" placeholder="찾기" oninput="renderAdmin()" style="margin:0">
+        <button class="btn sky" id="admNewBtn" onclick="openSampleForm(null)" style="margin:0;flex:0 0 auto;width:auto;padding:10px 14px;white-space:nowrap">등록</button>
       </div>
       <div class="tabs" id="admTabs" style="margin-bottom:0"></div>
     </div>
     <div id="admList"></div>
     <div class="card" style="margin-top:16px">
-      <h2>월별 검사대장 엑셀</h2>
-      <select id="repMonth"></select>
-      <button class="btn" onclick="makeReport()">검사대장 엑셀 만들기</button>
-      <div id="repMsg"></div>
-    </div>
-    <div class="card">
       <h2>설정</h2>
       <label class="f" style="margin-top:0">공장명</label>
       <input id="setFactory" maxlength="30">
@@ -526,11 +518,11 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   <!-- ===== 한도견본 등록·수정 ===== -->
   <section class="page" id="pg-sample">
     <div class="card">
-      <h2 id="smTitle">새 포장재 등록</h2>
+      <h2 id="smTitle">새 포장자재 등록</h2>
       <label class="f" style="margin-top:0">제품명</label>
       <input id="smProduct" list="prodNames" maxlength="80" placeholder="예) 참이슬 후레쉬 360ml">
       <datalist id="prodNames"></datalist>
-      <label class="f" id="smTypeLbl">포장재 종류</label>
+      <label class="f" id="smTypeLbl">포장자재 종류</label>
       <select id="smType"><option value="">선택하세요</option><option>주상표</option><option>보조상표</option><option>지박스</option><option>왕관</option><option>기타</option></select>
       <label class="f">품목명 <span class="hint">(비우면 「제품명 + 구분」으로 저장)</span></label>
       <input id="smName" maxlength="80" placeholder="예) 참이슬 후레쉬 360ml 주상표 (2026 개정)">
@@ -546,7 +538,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <div class="chkline"><input type="checkbox" id="smActive" checked><label for="smActive" id="smActiveLbl">사용 중 (해제하면 검사 목록에서 숨김)</label></div>
     </div>
     <div class="card">
-      <h2 id="smPhTitle">포장재 사진</h2>
+      <h2 id="smPhTitle">포장자재 사진</h2>
       <div class="row">
         <button class="btn sky sm" onclick="openScanCam()">📷 스캔 촬영 (자동)</button>
         <button class="btn line sm" onclick="pickSamplePhoto(false)">🖼 앨범·파일에서 고르기</button>
@@ -568,8 +560,8 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 <button id="toTop" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })" aria-label="맨 위로">↑</button>
 <nav id="nav">
   <button data-tab="main" onclick="navGo('main')"><span>🏠</span>처음</button>
-  <button data-tab="home" onclick="navGo('home')"><span>📦</span>포장재<br>입고검사</button>
-  <button data-tab="pchk" onclick="navGo('pchk')"><span>🔍</span>제품확인<br>검사</button>
+  <button data-tab="home" onclick="navGo('home')"><span>📦</span>포장자재<br>입고검사</button>
+  <button data-tab="pchk" onclick="navGo('pchk')"><span>🔍</span>제품품목<br>검사</button>
   <button data-tab="logs" onclick="navGo('logs')"><span>📋</span>기록</button>
   <button data-tab="admin" onclick="navGo('admin')"><span>🔒</span>견본<br>등록관리</button>
 </nav>
@@ -1825,7 +1817,7 @@ var CORE_SRC = "/* ======================= \uc774\ubbf8\uc9c0 \ube44\uad50 \uacc
 /* ======================= 기본 값 ======================= */
 var TYPES = ['주상표', '보조상표', '지박스', '왕관', '기타'];
 var TYPE_ICON = { '주상표': '🏷️', '보조상표': '🔖', '지박스': '📦', '왕관': '👑', '기타': '🧩', '제품 지박스': '📦', '제품 상표': '🏷️' };
-/* 제품 견본 (제품확인 검사용) : 구분 「제품 지박스」「제품 상표」
+/* 제품 견본 (제품품목 검사용) : 구분 「제품 지박스」「제품 상표」
    (구글 시트가 이 구분을 받지 않으면 「기타」로 저장하고 비고에 [제품견본:지박스] 표시) */
 var PROD_TYPES = ['제품 지박스', '제품 상표'];
 var TAG_PS = /\s*\[제품견본:([^\]]*)\]/;
@@ -1840,8 +1832,8 @@ var S = {
   smEdit: null, smPhoto: null, history: [], corner: null, cv: null, sampleQuad: {}
 };
 var PAGE_TITLE = {
-  'pg-main': '포장재 입고검사 · 제품확인 검사', 'pg-home': '포장재 입고검사', 'pg-pchk': '제품확인 검사', 'pg-pscan': '제품확인 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
-  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '견본 등록관리', 'pg-sample': '포장재 등록', 'pg-barcode': '바코드로 확인'
+  'pg-main': '포장자재 입고검사 · 제품품목 검사', 'pg-home': '포장자재 입고검사', 'pg-pchk': '제품품목 검사', 'pg-pscan': '제품품목 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
+  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '견본 등록관리', 'pg-sample': '포장자재 등록', 'pg-barcode': '바코드로 확인'
 };
 
 /* ======================= 공통 도우미 ======================= */
@@ -1920,11 +1912,12 @@ function show(id, noHistory) {
   if (cur && cur.id !== id && !noHistory && cur.id !== 'pg-corner') S.history.push(cur.id);
   if (cur && cur.id !== id && id !== 'pg-main' && !NAV.inBack) navPush();
   document.querySelectorAll('.page').forEach(function (p) { p.classList.toggle('on', p.id === id); });
-  $('title').textContent = PAGE_TITLE[id] || '포장재 입고검사 · 제품확인 검사';
+  $('title').textContent = (id === 'pg-prod' && S.type ? S.type + ' 선택' : PAGE_TITLE[id]) || '포장자재 입고검사 · 제품품목 검사';
   $('backBtn').style.display = id === 'pg-main' ? 'none' : 'inline';
   if (id !== 'pg-compare') stopBlink();
   var tab = (id === 'pg-main') ? 'main' : (id === 'pg-logs') ? 'logs' : (id === 'pg-barcode' || id === 'pg-pchk' || id === 'pg-pscan') ? 'pchk' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
   document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+  if (id === 'pg-main') renderQrBtn();
   if (id === 'pg-home') renderTypeGrid();
   if (id === 'pg-pchk') { renderPchkCnt(); renderPchkLog(); }   // 뒤로 가기로 돌아와도 마지막 확인 1건 새로 표시
   if (id === 'pg-prod' && S.type) renderProducts();
@@ -2269,6 +2262,7 @@ function tryReload() {
   }
 }
 async function init() {
+  renderQrBtn();
   $('appVer').textContent = APP_VER + (NATIVE ? ' · 휴대폰 앱 ' + (function () { try { return InspectNative.version(); } catch (e) { return ''; } })() : '');
   if (/Android/i.test(navigator.userAgent) && !NATIVE) $('apkBox').style.display = 'block';
   // 간단 설치판으로 열었으면 원래 앱(모서리 자동 촬영·구글 바코드 스캔)을 안내
@@ -2320,7 +2314,7 @@ function renderTypeGrid() {
       '<small' + (n ? '' : ' class="none"') + '>' + (n ? '견본 ' + n + '개' + (d ? ' · 오늘 ' + d + '건 검사' : '') : '견본 없음') + '</small></button>';
   }).join('');
 }
-/* 제품확인 검사 메뉴 : 등록된 제품 견본 수 표시, 없으면 「견본 없음」 */
+/* 제품품목 검사 메뉴 : 등록된 제품 견본 수 표시, 없으면 「견본 없음」 */
 function renderPchkCnt() {
   var el = $('pchkCnt'); if (!el) return;
   if (!S.loaded) { el.textContent = ''; return; }   // 자료를 받기 전에는 「견본 없음」으로 잘못 표시하지 않음
@@ -2367,7 +2361,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-69';
+var APP_VER = '12.17-70';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3907,7 +3901,7 @@ function bcProductCard(code, product, related, how) {
     '<div class="pn">' + esc(product) + '</div><div class="bcCode">' + esc(codeNum(code) || code) + (how ? ' <span class="hint">(' + esc(how) + ')</span>' : '') + '</div>';
   if (phId) h += '<div class="bcPh" id="bcPh_' + esc(sp ? sp.id : 'x') + '" data-ph="' + esc(phId) + '" onclick="if(this.querySelector(\'img\'))zoom(this.querySelector(\'img\').src)"><span class="hint">사진 불러오는 중…</span></div>';
   if (items.length) {
-    h += '<div class="hint" style="margin:12px 0 6px">포장재 입고검사를 하려면 아래 포장자재를 누르세요.</div>';
+    h += '<div class="hint" style="margin:12px 0 6px">포장자재 입고검사를 하려면 아래 포장자재를 누르세요.</div>';
     items.forEach(function (s) {
       var d = S.done[s.id];
       var st = d ? ' <span class="badge ' + (d.result === '합격' ? 'ok' : 'ng') + '">' + (d.result === '합격' ? '✔ 합격' : '✖ 불합격') + ' ' + esc(d.time) + '</span>' : '';
@@ -4805,6 +4799,8 @@ function logDetail(i) {
 /* ---------- 앱 설치 QR코드 (처음 메뉴) ---------- */
 var INSTALL_URL = 'https://chosh3844-art.github.io/car/inspect2/install.html';
 var INSTALL_QR = 'data:image/png;base64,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';
+/* 관리자로 로그인되어 있을 때만 버튼 보이기 (로그아웃하면 사라짐) */
+function renderQrBtn() { $('qrBtn').classList.toggle('on', !!(S.token || store('pm_adm'))); }
 // 관리자만 : 로그인한 휴대폰은 바로, 아니면 비밀번호를 넣은 뒤에 보여 줌
 async function openInstallQr() {
   var saved = store('pm_adm');
@@ -4919,7 +4915,6 @@ function adminSet(r) {   // 관리자 로그인 자료만 넣기 (화면은 그�
 }
 function adminEnter(r) {
   adminSet(r);
-  monthOptions('repMonth'); msg('repMsg');
   renderAdmin();
   S.history = ['pg-home'];
   show('pg-admin', true);
@@ -5009,11 +5004,11 @@ function adminFail(e) {
 function renderAdmin() {
   var prod = S.admKind === '제품';
   $('pg-admin').classList.toggle('prod', prod);
-  $('admKind').innerHTML = ['포장재', '제품'].map(function (k) {
-    return '<button class="' + (k === '제품' ? 'k1' : 'k0') + ((S.admKind || '포장재') === k ? ' on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장재' ? '📦 포장재 등록' : '🔍 제품 등록') + '</button>';
+  $('admKind').innerHTML = ['포장자재', '제품'].map(function (k) {
+    return '<button class="' + (k === '제품' ? 'k1' : 'k0') + ((S.admKind || '포장자재') === k ? ' on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장자재' ? '📦 포장자재 등록' : '🔍 제품 등록') + '</button>';
   }).join('');
-  $('admNewBtn').textContent = '＋ 새 등록';
-  $('admSearch').placeholder = '제품명·바코드로 찾기';
+  $('admNewBtn').textContent = '등록';
+  $('admSearch').placeholder = '찾기';
   var subs = prod ? ['전체', '지박스', '상표', '미사용', '사진 없음'] : ['전체'].concat(TYPES).concat(['미사용', '사진 없음']);
   if (subs.indexOf(S.admType) < 0) S.admType = '전체';
   $('admTabs').innerHTML = subs.map(function (t) {
@@ -5028,14 +5023,14 @@ function renderAdmin() {
     return S.admType === '전체' || (prod ? prodKind(s) === S.admType : s.type === S.admType);
   });
   if (prod) list.sort(function (a, b) { return prodKind(a) < prodKind(b) ? -1 : prodKind(a) > prodKind(b) ? 1 : 0; });
-  if (!list.length) { $('admList').innerHTML = '<div class="empty">' + (prod ? '등록된 제품이 없습니다.' : '등록된 포장재가 없습니다.') + '</div>'; return; }
+  if (!list.length) { $('admList').innerHTML = '<div class="empty">' + (prod ? '등록된 제품이 없습니다.' : '등록된 포장자재가 없습니다.') + '</div>'; return; }
   // 제품별로 묶어 접어 두기 : 제품명 줄을 누르면 그 제품의 견본만 펼침 (찾기 글자를 넣으면 모두 펼침)
   S.admOpen = S.admOpen || {};
   var groups = {}, order = [];
   list.forEach(function (s) { if (!groups[s.product]) { groups[s.product] = []; order.push(s.product); } groups[s.product].push(s); });
   order.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
   var tOrd = function (s) { var t = prod ? prodKind(s) : s.type, k = (prod ? ['지박스', '상표'] : TYPES).indexOf(t); return k < 0 ? 99 : k; };
-  var html = '<div class="hint" style="margin:6px 2px 4px"><span id="admCnt">' + (prod ? '등록된 제품 ' : '등록된 포장재 ') + list.length + '건</span> <span style="float:right"><a href="javascript:void 0" onclick="admOpenAll(true)">모두 펼치기</a> · <a href="javascript:void 0" onclick="admOpenAll(false)">모두 접기</a></span></div>';
+  var html = '<div class="hint" style="margin:6px 2px 4px"><span id="admCnt">' + (prod ? '등록된 제품 ' : '등록된 포장자재 ') + list.length + '건</span> <span style="float:right"><a href="javascript:void 0" onclick="admOpenAll(true)">모두 펼치기</a> · <a href="javascript:void 0" onclick="admOpenAll(false)">모두 접기</a></span></div>';
   order.forEach(function (pn, gi) {
     var g = groups[pn].sort(function (a, b) { return tOrd(a) - tOrd(b); });
     var open = !!q || !!S.admOpen[pn];
@@ -5074,14 +5069,14 @@ function openSampleForm(id) {
   var s = id ? S.admSamples.filter(function (x) { return x.id === id; })[0] : null;
   S.smEdit = s || null; S.smPhoto = null; S.smOrig = null;
   S.smProd = s ? isProdSample(s) : S.admKind === '제품';
-  var kindName = S.smProd ? '제품' : '포장재';
+  var kindName = S.smProd ? '제품' : '포장자재';
   PAGE_TITLE['pg-sample'] = kindName + (s ? ' 수정' : ' 등록');
   $('smTitle').textContent = s ? kindName + ' 수정 (' + s.id + ')' : '새 ' + kindName + ' 등록';
   $('smTypeLbl').textContent = kindName + ' 종류';
   $('smType').innerHTML = '<option value="">선택하세요</option>' + (S.smProd ? PROD_TYPES.map(function (t) { return '<option value="' + t + '">' + t.replace('제품 ', '') + '</option>'; }) : TYPES.map(function (t) { return '<option>' + t + '</option>'; })).join('');
   $('smExclCard').style.display = S.smProd ? 'none' : 'block';
   $('smPhTitle').textContent = kindName + ' 사진';
-  $('smPhHint').style.display = S.smProd ? 'none' : 'block';   // 자동 비교 안내는 포장재 한도견본에만
+  $('smPhHint').style.display = S.smProd ? 'none' : 'block';   // 자동 비교 안내는 포장자재 한도견본에만
   $('smActiveLbl').textContent = S.smProd ? '사용 중 (해제하면 바코드로 확인에서 빠짐)' : '사용 중 (해제하면 검사 목록에서 숨김)';
   var names = {}; S.admSamples.forEach(function (x) { names[x.product] = 1; });
   $('prodNames').innerHTML = Object.keys(names).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
@@ -5163,14 +5158,14 @@ async function saveSample() {
   d.barcode = smCodes.join(',');
   d.note = buildNote(noteText($('smNote').value), [], S.smExcl || []);
   if (!d.product) { toast('제품명을 입력해 주세요.'); return; }
-  if (!d.type) { toast(S.smProd ? '제품 종류(지박스·상표)를 선택해 주세요.' : '포장재 종류를 선택해 주세요.'); return; }
+  if (!d.type) { toast(S.smProd ? '제품 종류(지박스·상표)를 선택해 주세요.' : '포장자재 종류를 선택해 주세요.'); return; }
   var psKind = S.smProd ? d.type.replace('제품 ', '') : '';
   // 예전에 「기타 + 표시」로 저장된 제품 견본은 계속 같은 방식으로
   var psFallback = !!(S.smProd && S.smEdit && S.smEdit.type === '기타');
   var noteFor = function (codes) { var n = buildNote(noteText($('smNote').value), codes, S.smProd ? [] : (S.smExcl || [])); return psFallback ? (n ? n + ' ' : '') + '[제품견본:' + psKind + ']' : n; };
   if (S.smProd) { d.note = noteFor([]); if (psFallback) d.type = '기타'; if (!d.name) d.name = d.product + ' 제품 ' + psKind; }
   if (!S.smPhoto && !(S.smEdit && S.smEdit.photoId)) { if (!confirmLike('견본 사진 없이 저장할까요?\n(사진이 없으면 자동 비교를 할 수 없습니다)')) return; }
-  busy(true, (S.smProd ? '제품' : '포장재') + ' 저장 중…');
+  busy(true, (S.smProd ? '제품' : '포장자재') + ' 저장 중…');
   try {
     var r;
     try { r = await run('saveSample', S.token, d, S.smPhoto); }
@@ -5216,30 +5211,6 @@ function confirmLike(text) {
   toast(text + '\n→ 그대로 저장하려면 [저장]을 한 번 더 누르세요.', 5000);
   return false;
 }
-async function makeReport() {
-  var m = $('repMonth').value;
-  busy(true, '검사대장 엑셀 만드는 중…');
-  try {
-    var r = await run('makeMonthlyReport', S.token, m);
-    var h = '<b>' + esc(r.name) + '</b><br>검사 <b>' + r.count + '건</b> · 합격 ' + (r.pass != null ? r.pass : '-') + '건 · <b style="color:var(--ng)">불합격 ' + (r.fail != null ? r.fail : '-') + '건</b>' + (r.rate != null ? ' (합격률 ' + r.rate + '%)' : '') + (r.made ? '<br><span class="hint">만든 시각 ' + esc(r.made) + '</span>' : '') + '<br>';
-    if (!r.count) h += '<span class="hint" style="color:var(--ng)">⚠ 이 달에는 검사 기록이 없습니다.</span><br>';
-    h += '<a id="repDl" href="#" style="font-weight:bold">⬇ 이 기기에 내려받기</a><br>';
-    h += '<a href="' + esc(r.url) + '" target="_blank">📁 구글 드라이브에서 열기</a><br><span class="hint">드라이브 「포장자재 입고검사 앱 › 월별 검사대장」 폴더에도 저장되었습니다.</span>';
-    msg('repMsg', 'ok', h);
-    $('repDl').onclick = function (ev) {
-      ev.preventDefault();
-      try {
-        var bin = atob(r.b64), arr = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        var url = URL.createObjectURL(new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-        var a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
-        toast('내려받기가 안 되면 [구글 드라이브에서 열기]를 눌러 주세요.', 4000);
-      } catch (e) { toast('내려받기가 안 됩니다. [구글 드라이브에서 열기]를 눌러 주세요.', 4000); }
-    };
-  } catch (e) { adminFail(e); }
-  finally { busy(false); }
-}
 async function saveSettings() {
   busy(true, '설정 저장 중…');
   try {
@@ -5270,15 +5241,15 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault(); deferred = e;
     try { if (localStorage.getItem('pm_install_hide') === '1') return; } catch (x) { }
-    btn.style.display = 'block';
+    btn.style.display = 'block'; document.body.classList.add('insOn');
   });
   btn.addEventListener('click', function (e) {
-    if (e.target.id === 'installX') { btn.style.display = 'none'; try { localStorage.setItem('pm_install_hide', '1'); } catch (x) { } return; }
+    if (e.target.id === 'installX') { btn.style.display = 'none'; document.body.classList.remove('insOn'); try { localStorage.setItem('pm_install_hide', '1'); } catch (x) { } return; }
     if (!deferred) return;
     deferred.prompt();
-    deferred.userChoice.finally(function () { deferred = null; btn.style.display = 'none'; });
+    deferred.userChoice.finally(function () { deferred = null; btn.style.display = 'none'; document.body.classList.remove('insOn'); });
   });
-  window.addEventListener('appinstalled', function () { btn.style.display = 'none'; });
+  window.addEventListener('appinstalled', function () { btn.style.display = 'none'; document.body.classList.remove('insOn'); });
 })();
 </script>
 </body>
