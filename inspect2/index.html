@@ -218,21 +218,16 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .pmenu button:active { background:#e8f1fb; }
   .pmenu .ic { font-size:36px; width:48px; text-align:center; flex:0 0 auto; }
   .pmenu .tt { font-size:19px; font-weight:bold; display:block; }
-  #typeGrid button { border:0; color:#fff; background:#2d5196; box-shadow:0 3px 10px rgba(20,40,80,.18); }
+  #typeGrid button { border:0; color:#fff; background:linear-gradient(135deg,#2d5196,#1a3060); box-shadow:0 3px 10px rgba(20,40,80,.18); }
   #typeGrid button:active { transform:scale(.97); }
-  #typeGrid button.t0 { background:linear-gradient(135deg,#2a5db0,#1d4488); }
-  #typeGrid button.t1 { background:linear-gradient(135deg,#7a3fa6,#5b2c80); }
-  #typeGrid button.t2 { background:linear-gradient(135deg,#a8521a,#82400f); }
-  #typeGrid button.t3 { background:linear-gradient(135deg,#b3304f,#8a2039); }
-  #typeGrid button.t4 { background:linear-gradient(135deg,#0f7482,#0a5661); }
   #typeGrid button small { color:#263238; background:#fff; border-radius:99px; padding:3px 9px; margin-top:3px; font-weight:bold; line-height:1.3; }
-  #typeGrid button small.none { background:#ffe08a; color:#5f4300; }
+  #typeGrid button small.none { background:rgba(255,255,255,.16); color:#fff; font-weight:normal; }
   #pchkBtn { border:0; color:#fff; background:linear-gradient(135deg,#0b6e4f,#14875f); padding:20px 16px; box-shadow:0 4px 14px rgba(20,40,80,.18); }
   #pchkBtn:active { background:#095a41; }
   #pchkBtn .ds { color:#fff; font-size:14px; }
   #pchkCnt { margin-top:8px !important; padding:4px 12px; border-radius:99px; background:#fff; color:#0b6e4f !important; font-weight:bold; width:fit-content; }
   #pchkCnt:empty { display:none; }
-  #pchkCnt.none { background:#ffe08a; color:#5f4300 !important; }
+  #pchkCnt.none { background:rgba(255,255,255,.16); color:#fff !important; font-weight:normal; }
   .pmenu .ds { font-size:13px; color:var(--gray); display:block; margin-top:3px; }
   /* 견본관리 윗부분(포장재/제품 · 찾기 · 등록 · 종류 탭)은 내려도 계속 보이게 */
   #admTop { position:sticky; top:var(--hdrh, 64px); z-index:15; background:var(--bg); margin:-4px -2px 0; padding:8px 2px 6px; box-shadow:0 6px 8px -8px rgba(0,0,0,.25); }
@@ -2291,10 +2286,10 @@ async function refreshSamples() {
 
 /* ======================= ① 종류 → ② 제품명 → ③ 촬영 ======================= */
 function renderTypeGrid() {
-  $('typeGrid').innerHTML = TYPES.map(function (t, ti) {
+  $('typeGrid').innerHTML = TYPES.map(function (t) {
     var n = S.samples.filter(function (s) { return s.type === t && !isProdSample(s); }).length;
     var d = S.samples.filter(function (s) { return s.type === t && !isProdSample(s) && S.done[s.id]; }).length;
-    return '<button class="t' + ti + '" onclick="openType(\'' + t + '\')"><span class="ic">' + TYPE_ICON[t] + '</span>' + t +
+    return '<button onclick="openType(\'' + t + '\')"><span class="ic">' + TYPE_ICON[t] + '</span>' + t +
       '<small' + (n ? '' : ' class="none"') + '>' + (n ? '제품 ' + n + '개' + (d ? ' · 오늘 ' + d + '건 검사' : '') : '견본 없음') + '</small></button>';
   }).join('');
 }
@@ -2310,7 +2305,7 @@ function renderPchkCnt() {
     if (k in n) { n[k]++; sum++; }
   });
   el.textContent = sum ? ['지박스', '상표'].map(function (k) { return k + ' ' + (n[k] ? n[k] + '개' : '견본 없음'); }).join(' · ') : '견본 없음';
-  el.classList.toggle('none', !sum);   // 견본이 없으면 노란 표시 (버튼은 흐리게 하지 않음)
+  el.classList.toggle('none', !sum);   // 견본이 없으면 옅은 표시 (버튼은 흐리게 하지 않음)
 }
 function openType(t) {
   var nm = $('inspector').value.trim();
@@ -2346,7 +2341,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-53';
+var APP_VER = '12.16-54';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
