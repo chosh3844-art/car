@@ -2454,7 +2454,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-91';
+var APP_VER = '12.17-92';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -2464,7 +2464,7 @@ async function openCam(id) {
   if (!s.photoId) { toast('이 제품은 한도견본 사진이 없어 비교할 수 없습니다.\n관리자에게 견본 사진 등록을 요청해 주세요.', 4500); return; }
   S.sel = s; S.type = s.type;
   if (NATIVE) {   // 휴대폰 앱 : 구글 문서 스캔으로 찍기 (모서리 자동 맞춤)
-    var im1 = await nativeScan('입고품 촬영');
+    var im1 = await nativeShot('입고품 촬영');
     if (im1) { S.forceDiff = false; usePhoto(im1, { full: 1 }); }
     return;
   }
@@ -2551,7 +2551,7 @@ async function startCam(statusText) {
 }
 /* ---------- 한도견본 스캔 촬영 (vFlat 방식 : 테두리 자동 찾기 → 가만히 있으면 자동 촬영 → 반듯하게 펴기) ---------- */
 async function openScanCam() {
-  if (NATIVE) { var im0 = await nativeScan('견본 스캔'); if (im0) scanShot(im0, { full: 1 }); return; }
+  if (NATIVE) { var im0 = await nativeShot('견본 스캔'); if (im0) scanShot(im0, { full: 1 }); return; }
   $('cam').style.display = 'block'; navPush();
   document.body.style.overflow = 'hidden';
   $('camTitle').textContent = (S.smProd ? '제품' : '포장자재') + ' 사진 스캔 촬영';
@@ -3104,17 +3104,17 @@ async function camLoop(id) {
 }
 /* 영상에서 몇 장을 연달아 잡아 가장 선명한(덜 흔들린) 장면 고르기 */
 async function grabSharp(v, n) {
-  var best = null, bestS = -1, t = document.createElement('canvas');
+  var best = null, bestS = -1, spare = null, t = document.createElement('canvas');   // 큰 그림은 두 장만 번갈아 씀 (메모리 절약)
   for (var k = 0; k < n; k++) {
     if (k) await sleep(45);
-    var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    var c = spare || document.createElement('canvas'); spare = null; c.width = v.videoWidth; c.height = v.videoHeight;
     c.getContext('2d').drawImage(v, 0, 0);
     if (n === 1) return c;
     var f = 320 / Math.max(c.width, c.height); t.width = Math.round(c.width * f); t.height = Math.round(c.height * f);
     t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
     var d = t.getContext('2d').getImageData(0, 0, t.width, t.height).data, W = t.width, sum = 0;
     for (var y = 1; y < t.height - 1; y += 2) for (var x = 1; x < W - 1; x += 2) { var i = (y * W + x) * 4; sum += Math.abs(d[i + 1] - d[i + 5]) + Math.abs(d[i + 1] - d[i + 1 + W * 4]); }
-    if (sum > bestS) { bestS = sum; best = c; }
+    if (sum > bestS) { bestS = sum; spare = best; best = c; } else spare = c;
   }
   return best;
 }
@@ -3142,7 +3142,7 @@ async function camShoot(auto) {
   $('camFlash').style.opacity = '1'; setTimeout(function () { $('camFlash').style.opacity = '0'; }, 120);
   // 영상 화면 그대로 한 장 (잘림 없이 전체)
   var hint = CAM.live && Date.now() - CAM.live.t < 1500 ? CAM.live : null;
-  var c = await grabSharp(v, !(window.ImageCapture && CAM.track) ? 3 : 1);
+  var c = await grabSharp(v, !(window.ImageCapture && CAM.track) ? 7 : 1);
   // 더 선명한 사진을 찍을 수 있는 휴대폰이면 그 사진 사용
   var img = c, useHint = true;
   try {
@@ -3151,12 +3151,24 @@ async function camShoot(auto) {
       if (CAM.photoW) opt.imageWidth = CAM.photoW;
       else try { var pc = await ic.getPhotoCapabilities(); if (pc && pc.imageWidth && pc.imageWidth.max) opt.imageWidth = CAM.photoW = pc.imageWidth.max; } catch (x) { }
       var blob = await Promise.race([ic.takePhoto(opt).catch(function () { return ic.takePhoto(); }), sleep(4000).then(function () { return null; })]);
-      if (blob) { img = await fileToImage(blob); useHint = false; }
+      if (blob) {
+        img = await fileToImage(blob); useHint = false;
+        // 흔들렸으면 바로 이어서 두 장까지 더 찍어 가장 선명한 사진을 씀
+        var sv = shakeOf(img).v;
+        for (var more = 0; more < 2 && sv > SHAKE_MAX; more++) {
+          setCamStatus('흔들림 줄이는 중… 잠시 그대로 계세요', '');
+          var b2 = await Promise.race([ic.takePhoto(opt).catch(function () { return null; }), sleep(2500).then(function () { return null; })]);
+          if (!b2) break;
+          var im2 = await fileToImage(b2), s2 = shakeOf(im2).v;
+          if (s2 < sv) { sv = s2; img = im2; }
+        }
+      }
     }
   } catch (e) { img = c; useHint = true; }
   CAM.shooting = false; CAM.stableN = 0; CAM.prevQ = null; CAM.anchorQ = null;
   var mode = CAM.mode;
   closeCam();
+  if (await shakeAsk(img)) { if (mode === 'scan') openScanCam(); else retake(); return; }
   if (mode === 'scan') { await scanShot(img, hint); return; }
   await usePhoto(img, hint && !hint.paper && (useHint || hint.vw) ? hint : null);
 }
@@ -5018,6 +5030,45 @@ var BROWSER = IOS ? '사파리' : '크롬';
 function isStandalone() { try { return !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); } catch (e) { return false; } }
 /* ---------- 휴대폰 설치 앱(안드로이드) : 구글 문서 스캔 ---------- */
 var NATIVE = !!(window.InspectNative && typeof InspectNative.scan === 'function');
+/* ---------- 손떨림(흔들림) 확인 ----------
+   글자·선 가장자리가 몇 픽셀에 걸쳐 번졌는지를 가로·세로로 잼 (긴 쪽 1,800픽셀 기준).
+   시험 사진 기준 : 선명 2.5 안팎, 보통 3.0~3.4, 흔들림·초점 나감은 대부분 4.2 이상 */
+var SHAKE_MAX = 4.2;
+function shakeOf(img) {
+  var c = toCanvas(img, 1800), w = c.width, h = c.height, D = pixels(c), N = w * h, L = new Float32Array(N), i, R = 10, B = 90;
+  for (i = 0; i < N; i++) L[i] = 0.299 * D[i * 4] + 0.587 * D[i * 4 + 1] + 0.114 * D[i * 4 + 2];
+  var bw = Math.ceil(w / B), cnt = new Uint32Array(bw * Math.ceil(h / B)), val = [0, 0];
+  for (var dir = 0; dir < 2; dir++) {
+    var s = dir ? w : 1, len = dir ? h : w, lines = dir ? w : h, ls = dir ? 1 : w, H = new Uint32Array(300), tot = 0;
+    var G = function (p) { return Math.abs(L[p + s] - L[p - s]) / 2; };
+    for (var m = 0; m < lines; m += 2) for (var n = R + 1; n < len - R - 1; n++) {
+      var p = m * ls + n * s, g = G(p);
+      if (g <= 3 || g < G(p - s) || g < G(p + s) || g < G(p - 2 * s) || g < G(p + 2 * s)) continue;   // 가장자리 한가운데만
+      var lo = 999, hi = -1;
+      for (var k = -R; k <= R; k++) { var v = L[p + k * s]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (hi - lo <= 60) continue;   // 또렷한 글자·선만
+      H[Math.min(299, Math.floor((hi - lo) / g * 10))]++; tot++;
+      cnt[Math.floor((dir ? n : m) / B) * bw + Math.floor((dir ? m : n) / B)]++;
+    }
+    if (tot < 150) continue;   // 글자·선이 거의 없으면 판단하지 않음
+    for (var q = 0, acc = 0; q < 300; q++) { acc += H[q]; if (acc >= tot * 0.25) { val[dir] = q / 10; break; } }
+  }
+  var bi = 0; for (i = 1; i < cnt.length; i++) if (cnt[i] > cnt[bi]) bi = i;
+  return { v: Math.max(val[0], val[1]), x: (bi % bw + 0.5) * B, y: (Math.floor(bi / bw) + 0.5) * B, c: c };
+}
+/* 흔들렸으면 확대해 보여 주고 물어봄 → [다시 찍기]를 누르면 true */
+async function shakeAsk(img) {
+  var s; try { s = shakeOf(img); } catch (e) { return false; }
+  if (s.v <= SHAKE_MAX) return false;
+  var cw = Math.min(260, s.c.width), ch = Math.min(130, s.c.height), p = document.createElement('canvas'); p.width = cw; p.height = ch;
+  var px = clampi(s.x - cw / 2, 0, s.c.width - cw), py = clampi(s.y - ch / 2, 0, s.c.height - ch);
+  p.getContext('2d').drawImage(s.c, px, py, cw, ch, 0, 0, cw, ch);
+  return askDlg('사진이 흔들렸거나 흐립니다', '<img alt="확대한 사진" style="display:block;width:100%;border-radius:8px;margin-bottom:10px" src="' + p.toDataURL('image/jpeg', 0.9) + '">찍은 사진을 확대한 모습입니다. 글자가 번져 보이면 다시 찍어 주세요.<br>양 팔꿈치를 몸이나 책상에 붙이면 덜 흔들립니다.', '📷 다시 찍기', '그대로 사용');
+}
+/* 휴대폰 앱의 문서 스캔 + 흔들림 확인 */
+async function nativeShot(what) {
+  for (;;) { var im = await nativeScan(what); if (!im || !(await shakeAsk(im))) return im; }
+}
 function nativeScan(what) {
   return new Promise(function (res) {
     var fin = false;
