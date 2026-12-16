@@ -247,7 +247,16 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #admTabs button { background:var(--thSoft); border-color:var(--thLine); color:var(--th); }
   #admTabs button.on { background:var(--th); border-color:var(--th); color:#fff; }
   #admNewBtn { background:var(--thBg); }
-  #admSearch { border-color:var(--thLine); }
+  #admSearch { border-color:var(--thLine); padding-right:42px; }
+  /* 찾기 칸을 누르면 나오는 등록된 제품명 목록 */
+  #admFind { position:relative; flex:1; min-width:0; }
+  #admClr { display:none; position:absolute; right:2px; top:0; bottom:0; width:40px; border:0; background:none; color:var(--gray); font-size:17px; }
+  #admSug { display:none; position:absolute; left:0; right:0; top:calc(100% + 4px); max-height:42vh; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#fff; border:1.5px solid var(--th); border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,.25); z-index:20; }
+  #admSug button { display:flex; align-items:center; gap:8px; width:100%; text-align:left; background:#fff; border:0; border-bottom:1px solid #eef1f5; padding:13px 12px; font-size:16px; font-family:inherit; color:#222; }
+  #admSug button:active { background:var(--thSoft); }
+  #admSug button.on { background:var(--thSoft); font-weight:bold; color:var(--th); }
+  #admSug .n { flex:1; min-width:0; overflow-wrap:anywhere; }
+  #admSug .e { padding:14px 12px; color:var(--gray); font-size:14px; }
   #pg-admin .admHead .nm { color:var(--th); }
   /* 누르는 버튼 느낌 : 아래쪽 두꺼운 턱 + 누르면 내려감 */
   #pchkBtn { border:0; color:#fff; background:linear-gradient(180deg,#17966a,#0b6e4f); padding:18px 16px 16px; flex-wrap:wrap; border-radius:18px; box-shadow:0 7px 0 #074a35, 0 12px 18px rgba(10,50,35,.35); margin-bottom:12px; transition:transform .06s, box-shadow .06s; -webkit-tap-highlight-color:transparent; }
@@ -492,7 +501,11 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div id="admTop">
       <div class="tabs" id="admKind" style="margin-bottom:8px"></div>
       <div class="row" style="gap:8px">
-        <input id="admSearch" placeholder="찾기" oninput="renderAdmin()" style="margin:0">
+        <div id="admFind">
+          <input id="admSearch" placeholder="찾기" autocomplete="off" oninput="S.admPick='';renderAdmin();admSug(true)" onclick="admSug(true)" onfocus="admSug(true)" style="margin:0">
+          <button id="admClr" onclick="admClear()" aria-label="찾기 지우기">✕</button>
+          <div id="admSug"></div>
+        </div>
         <button class="btn sky" id="admNewBtn" onclick="openSampleForm(null)" style="margin:0;flex:0 0 auto;width:auto;padding:10px 14px;white-space:nowrap">등록</button>
       </div>
       <div class="tabs" id="admTabs" style="margin-bottom:0"></div>
@@ -1918,6 +1931,7 @@ function show(id, noHistory) {
   var tab = (id === 'pg-main') ? 'main' : (id === 'pg-logs') ? 'logs' : (id === 'pg-barcode' || id === 'pg-pchk' || id === 'pg-pscan') ? 'pchk' : ((id === 'pg-admin' || id === 'pg-login' || id === 'pg-sample') ? 'admin' : 'home');
   document.querySelectorAll('#nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
   if (id === 'pg-main') renderQrBtn();
+  admSug(false);
   if (id === 'pg-home') renderTypeGrid();
   if (id === 'pg-pchk') { renderPchkCnt(); renderPchkLog(); }   // 뒤로 가기로 돌아와도 마지막 확인 1건 새로 표시
   if (id === 'pg-prod' && S.type) renderProducts();
@@ -2361,7 +2375,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-70';
+var APP_VER = '12.17-71';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5005,7 +5019,7 @@ function renderAdmin() {
   var prod = S.admKind === '제품';
   $('pg-admin').classList.toggle('prod', prod);
   $('admKind').innerHTML = ['포장자재', '제품'].map(function (k) {
-    return '<button class="' + (k === '제품' ? 'k1' : 'k0') + ((S.admKind || '포장자재') === k ? ' on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장자재' ? '📦 포장자재 등록' : '🔍 제품 등록') + '</button>';
+    return '<button class="' + (k === '제품' ? 'k1' : 'k0') + ((S.admKind || '포장자재') === k ? ' on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';admClear()">' + (k === '포장자재' ? '📦 포장자재 등록' : '🔍 제품 등록') + '</button>';
   }).join('');
   $('admNewBtn').textContent = '등록';
   $('admSearch').placeholder = '찾기';
@@ -5014,10 +5028,14 @@ function renderAdmin() {
   $('admTabs').innerHTML = subs.map(function (t) {
     return '<button class="' + (S.admType === t ? 'on' : '') + '" onclick="S.admType=\'' + t + '\';renderAdmin()">' + t + '</button>';
   }).join('');
+  // 고른 제품이 삭제·변경되어 없어졌으면 찾기를 풀고 전체 보기
+  if (S.admPick && !S.admSamples.some(function (s) { return isProdSample(s) === prod && s.product === S.admPick; })) { S.admPick = ''; $('admSearch').value = ''; }
   var q = $('admSearch').value.trim().toLowerCase();
+  $('admClr').style.display = $('admSearch').value ? 'block' : 'none';
   var list = S.admSamples.filter(function (s) {
     if (isProdSample(s) !== prod) return false;
-    if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return false;
+    if (S.admPick) { if (s.product !== S.admPick) return false; }   // 목록에서 고른 제품만
+    else if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return false;
     if (S.admType === '미사용') return !s.active;
     if (S.admType === '사진 없음') return !s.photoId;
     return S.admType === '전체' || (prod ? prodKind(s) === S.admType : s.type === S.admType);
@@ -5051,6 +5069,27 @@ function renderAdmin() {
   });
   $('admList').innerHTML = html;
 }
+/* 찾기 칸 : 누르면 등록된 제품명 목록, 글자를 넣으면 맞는 것만, 고르면 그 제품만 펼쳐 보이기 */
+function admSug(on) {
+  var box = $('admSug'); if (!on) { box.style.display = 'none'; return; }
+  var prod = S.admKind === '제품', q = S.admPick ? '' : $('admSearch').value.trim().toLowerCase(), cnt = {};
+  S.admSamples.forEach(function (s) {
+    if (isProdSample(s) !== prod) return;
+    if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return;
+    cnt[s.product] = (cnt[s.product] || 0) + 1;
+  });
+  var names = Object.keys(cnt).sort(function (a, b) { return a.localeCompare(b, 'ko'); });
+  box.innerHTML = names.length ? names.map(function (n) {
+    return '<button data-p="' + esc(n) + '"' + (n === S.admPick ? ' class="on"' : '') + ' onclick="admChoose(this.getAttribute(\'data-p\'))"><span class="n">' + esc(n) + '</span><span class="badge">' + cnt[n] + '</span></button>';
+  }).join('') : '<div class="e">' + (q ? '맞는 제품이 없습니다.' : '등록된 제품명이 없습니다.') + '</div>';
+  box.style.display = 'block'; box.scrollTop = 0;
+}
+function admChoose(n) {
+  S.admPick = n; S.admType = '전체'; $('admSearch').value = n; $('admSearch').blur();
+  admSug(false); renderAdmin();
+}
+function admClear() { S.admPick = ''; $('admSearch').value = ''; admSug(false); renderAdmin(); }
+document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#admFind')) admSug(false); });
 function admToggle(gi) {
   var h = document.querySelectorAll('#admList .admHead')[gi]; if (!h) return;
   var pn = h.getAttribute('data-p'); S.admOpen = S.admOpen || {};
@@ -5197,6 +5236,7 @@ async function saveSample() {
     if (sv && (smCodes.length || (S.smExcl || []).length) && (!same(codesOf(sv), smCodes) || noteExcl(sv.note).length !== (S.smExcl || []).length)) r = r || {}, r.warning = (r.warning ? r.warning + '\n' : '') + '바코드 또는 제외 구역이 구글 시트에 저장되지 않았습니다. 비고 내용을 줄여 다시 저장해 주세요.';
     await refreshSamples();
     renderTypeGrid();
+    if (S.admPick && S.admPick !== d.product) { S.admPick = ''; $('admSearch').value = ''; }
     renderAdmin();
     S.history = ['pg-home'];
     show('pg-admin', true);
