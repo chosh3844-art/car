@@ -251,6 +251,12 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   /* 찾기 칸을 누르면 나오는 등록된 제품명 목록 */
   .row > .bcFind { display:none; flex:0 0 auto; border:0; border-radius:10px; background:var(--sky); color:#fff; font-size:13px; font-weight:bold; font-family:inherit; line-height:1.25; padding:7px 9px; white-space:nowrap; align-self:stretch; }
   .row > .bcFind.on { display:block; }
+  .scanBox { background:#fff; border:1.5px solid var(--sky); border-radius:12px; padding:12px; margin:10px 0; }
+  .scanBox .h { font-size:16px; font-weight:bold; color:var(--navy); margin-bottom:6px; }
+  .scanBox table { width:100%; border-collapse:collapse; font-size:15px; table-layout:fixed; }
+  .scanBox table + table { margin-top:10px; border-top:2px solid var(--line); }
+  .scanBox th { width:78px; text-align:left; color:var(--gray); font-weight:normal; padding:7px 4px; border-top:1px solid #eef1f5; vertical-align:top; }
+  .scanBox td { padding:7px 4px; border-top:1px solid #eef1f5; overflow-wrap:anywhere; font-weight:bold; }
   .findBox { position:relative; flex:1; min-width:0; }
   .findClr { display:none; position:absolute; right:7px; top:50%; transform:translateY(-50%); border:0; border-radius:8px; background:var(--thSoft); color:var(--th); font-size:14px; font-weight:bold; font-family:inherit; padding:8px 9px; white-space:nowrap; }
   .findSug { display:none; position:absolute; left:0; right:0; top:calc(100% + 4px); max-height:42vh; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#fff; border:1.5px solid var(--th); border-radius:12px; box-shadow:0 8px 20px rgba(0,0,0,.25); z-index:20; }
@@ -2381,7 +2387,7 @@ function prodChooseWord(w) {
   S.prodPick = ''; S.prodWord = w; $('prodSearch').value = w; $('prodSearch').blur();
   renderProducts(); prodSug(true, w);
 }
-function prodChoose(n, ids) { S.prodWord = ''; S.prodPick = n; S.prodIds = ids || null;   // ids : 바코드로 찾은 견본만
+function prodChoose(n, ids, code) { S.prodWord = ''; S.prodPick = n; S.prodIds = ids || null; S.prodScan = code || '';   // ids : 바코드로 찾은 견본만
   $('prodSearch').value = n; $('prodSearch').blur(); prodSug(false); renderProducts(); }
 function prodBack() { prodClear(); prodSug(true); }
 function prodClear() { S.prodWord = ''; S.prodPick = ''; $('prodSearch').value = ''; prodSug(false); renderProducts(); }
@@ -2405,6 +2411,7 @@ function renderProducts() {
       '<div class="grow"><div class="nm" style="font-size:17px">' + esc(s.product) + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') +
       (st ? '<div style="margin-top:4px">' + st + '</div>' : '') + '</div><span class="btn sky sm" style="flex:0 0 auto">📷 촬영</span></div>';
   }).join('') || '<div class="empty">해당하는 제품이 없습니다.</div>';
+  if (S.prodPick && S.prodIds && S.prodScan && items.length) $('prodList').innerHTML += scanBox(S.prodScan, items);
   items.forEach(function (s) { thumbInto('pt_' + s.id, s.photoId); });
 }
 function renderCmpInfo() {
@@ -2416,7 +2423,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-81';
+var APP_VER = '12.17-82';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5124,6 +5131,7 @@ function renderAdmin() {
     });
     html += '</div>';
   });
+  if (S.admPick && S.admIds && S.admScan) html += scanBox(S.admScan, list);
   $('admList').innerHTML = html;
 }
 /* 찾기 칸 : 누르면 제품명의 첫 단어 목록 → 첫 단어를 누르면 그 단어로 시작하는 제품명 목록 → 제품명을 누르면 그 제품만 펼쳐 보이기
@@ -5133,6 +5141,16 @@ function firstWord(n) { return String(n || '').trim().split(/\s+/)[0]; }
    지금 종류의 견본에 등록된 바코드와 번호가 똑같을 때만 그 견본을 보이고, 다르면 「등록 안 된 바코드」
    (같은 제품의 다른 종류 견본, 박스·낱개 관련 바코드로는 찾지 않음) */
 var BC_TYPES = ['보조상표', '지박스'];
+/* 바코드로 찾은 견본 아래에 보여 줄 바코드 내용 (등록되어 있는 값만, 빈 칸은 보이지 않음) */
+function scanBox(code, items) {
+  var num = codeNum(code) || code;
+  var row = function (k, v) { return v ? '<tr><th>' + k + '</th><td>' + esc(v) + '</td></tr>' : ''; };
+  return '<div class="scanBox"><div class="h">📋 바코드 내용</div>' + items.map(function (s) {
+    var nt = noteText(s.note || '');
+    return '<table>' + '<tr><th>바코드</th><td class="bcCode">' + esc(num) + '</td></tr>' + row('제품명', s.product) + row('종류', showType(s).replace('제품 ', '')) +
+      row('품목명', s.name && s.name !== s.product + ' ' + s.type && s.name !== s.product + ' ' + showType(s) ? s.name : '') + row('공급업체', s.supplier) + row('비고', nt) + '</table>';
+  }).join('') + '</div>' + qrLinkBox(code);
+}
 async function codeFind(code, adm) {
   var type = adm ? S.admType : S.type;
   // 비교할 번호 : 읽은 값 그대로 + QR 속 상품 번호 (앞자리 0만 다른 것은 같은 번호)
@@ -5147,7 +5165,7 @@ async function codeFind(code, adm) {
   if (adm) admClear(); else prodClear();   // 앞에서 찾은 제품이 남아 잘못 고르지 않게
   if (!hit.length) { toast('⚠ 등록 안 된 바코드입니다.\n' + (codeNum(code) || code) + '\n(' + type + '에 이 바코드로 등록된 견본이 없습니다)', 5000); return; }
   var names = hit.map(function (s) { return s.product; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
-  if (names.length === 1) { (adm ? admChoose : prodChoose)(names[0], hit.map(function (s) { return s.id; })); toast('✔ 바코드 확인: ' + names[0], 2600); return; }
+  if (names.length === 1) { (adm ? admChoose : prodChoose)(names[0], hit.map(function (s) { return s.id; }), code); toast('✔ 바코드 확인: ' + names[0], 2600); return; }
   // 같은 바코드가 여러 제품에 등록됨 → 그 제품들만 보이고 고르게
   $(adm ? 'admSearch' : 'prodSearch').value = sampleMeta(hit[0]).c.filter(same)[0];
   if (adm) renderAdmin(); else renderProducts();
@@ -5186,8 +5204,8 @@ function admChooseWord(w) {
   S.admPick = ''; S.admWord = w; $('admSearch').value = w; $('admSearch').blur();
   renderAdmin(); admSug(true, w);
 }
-function admChoose(n, ids) {
-  S.admWord = ''; S.admPick = n; S.admIds = ids || null; $('admSearch').value = n; $('admSearch').blur();
+function admChoose(n, ids, code) {
+  S.admWord = ''; S.admPick = n; S.admIds = ids || null; S.admScan = code || ''; $('admSearch').value = n; $('admSearch').blur();
   admSug(false); renderAdmin();
 }
 function admBack() { admClear(); admSug(true); }
