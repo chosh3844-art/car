@@ -2423,7 +2423,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-83';
+var APP_VER = '12.17-84';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5147,8 +5147,8 @@ function scanBox(code, items) {
   var row = function (k, v) { return v ? '<tr><th>' + k + '</th><td>' + esc(v) + '</td></tr>' : ''; };
   return '<div class="scanBox"><div class="h">📋 바코드 내용</div>' + items.map(function (s) {
     var nt = noteText(s.note || '');
-    return '<table>' + row('제품명', s.product) + row('종류', showType(s).replace('제품 ', '')) + '<tr><th>바코드</th><td class="bcCode">' + esc(num) + '</td></tr>' +
-      row('품목명', s.name && s.name !== s.product + ' ' + s.type && s.name !== s.product + ' ' + showType(s) ? s.name : '') + row('공급업체', s.supplier) + row('비고', nt) + '</table>';
+    return '<table>' + row('제품명', s.product) + row('종류', showType(s).replace('제품 ', '')) +
+      row('품목명', s.name && s.name !== s.product + ' ' + s.type && s.name !== s.product + ' ' + showType(s) ? s.name : '') + row('공급업체', s.supplier) + row('비고', nt) + '<tr><th>바코드</th><td class="bcCode">' + esc(num) + '</td></tr>' + '</table>';
   }).join('') + '</div>' + qrLinkBox(code);
 }
 async function codeFind(code, adm) {
