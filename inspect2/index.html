@@ -2317,7 +2317,7 @@ function renderTypeGrid() {
     var n = S.samples.filter(function (s) { return s.type === t && !isProdSample(s); }).length;
     var d = S.samples.filter(function (s) { return s.type === t && !isProdSample(s) && S.done[s.id]; }).length;
     return '<button onclick="openType(\'' + t + '\')"><span class="ic">' + TYPE_ICON[t] + '</span>' + t +
-      '<small' + (n ? '' : ' class="none"') + '>' + (n ? '제품 ' + n + '개' + (d ? ' · 오늘 ' + d + '건 검사' : '') : '견본 없음') + '</small></button>';
+      '<small' + (n ? '' : ' class="none"') + '>' + (n ? '견본 ' + n + '개' + (d ? ' · 오늘 ' + d + '건 검사' : '') : '견본 없음') + '</small></button>';
   }).join('');
 }
 /* 제품확인 검사 메뉴 : 등록된 제품 견본 수 표시, 없으면 「견본 없음」 */
@@ -2367,7 +2367,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-68';
+var APP_VER = '12.16-69';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5035,7 +5035,7 @@ function renderAdmin() {
   list.forEach(function (s) { if (!groups[s.product]) { groups[s.product] = []; order.push(s.product); } groups[s.product].push(s); });
   order.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
   var tOrd = function (s) { var t = prod ? prodKind(s) : s.type, k = (prod ? ['지박스', '상표'] : TYPES).indexOf(t); return k < 0 ? 99 : k; };
-  var html = '<div class="hint" style="margin:6px 2px 4px">제품 ' + order.length + '개 · 견본 ' + list.length + '건 <span style="float:right"><a href="javascript:void 0" onclick="admOpenAll(true)">모두 펼치기</a> · <a href="javascript:void 0" onclick="admOpenAll(false)">모두 접기</a></span></div>';
+  var html = '<div class="hint" style="margin:6px 2px 4px"><span id="admCnt">' + (prod ? '등록된 제품 ' : '등록된 포장재 ') + list.length + '건</span> <span style="float:right"><a href="javascript:void 0" onclick="admOpenAll(true)">모두 펼치기</a> · <a href="javascript:void 0" onclick="admOpenAll(false)">모두 접기</a></span></div>';
   order.forEach(function (pn, gi) {
     var g = groups[pn].sort(function (a, b) { return tOrd(a) - tOrd(b); });
     var open = !!q || !!S.admOpen[pn];
