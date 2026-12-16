@@ -590,14 +590,14 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <label class="f" id="smTypeLbl">포장자재 종류</label>
       <select id="smType"><option value="">선택하세요</option><option>주상표</option><option>보조상표</option><option>지박스</option><option>왕관</option><option>기타</option></select>
       <div id="smPackOnly">
-      <label class="f">품목명 <span class="hint">(비우면 「제품명 + 구분」으로 저장)</span></label>
+      <label class="f">품목명 <span class="hint">(비우면 「제품명 + 종류」로 저장)</span></label>
       <input id="smName" maxlength="80" placeholder="예) 참이슬 후레쉬 360ml 주상표 (2026 개정)">
       <label class="f">공급업체</label>
       <input id="smSupplier" maxlength="50">
       </div>
       <label class="f">비고</label>
       <input id="smNote" maxlength="150" placeholder="예) 2026년 12월 개정 견본">
-      <label class="f"><span id="smBcLbl">포장자재 바코드</span> <span class="hint">(여러 개는 쉼표로 구분 · 병·캔·페트 바코드, 박스 바코드 등)</span></label>
+      <label class="f"><span id="smBcLbl">포장자재 바코드</span> <span class="hint" id="smBcHint">(여러 개는 쉼표로 구분 · 보조상표·지박스에 인쇄된 바코드)</span></label>
       <div class="row">
         <input id="smBarcode" inputmode="numeric" autocomplete="off" maxlength="120" placeholder="예) 8801234567890">
         <button class="btn sky sm" style="flex:0 0 auto" onclick="openBarcodeCam('form')">📷 스캔</button>
@@ -2454,7 +2454,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-90';
+var APP_VER = '12.17-91';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -2554,7 +2554,7 @@ async function openScanCam() {
   if (NATIVE) { var im0 = await nativeScan('견본 스캔'); if (im0) scanShot(im0, { full: 1 }); return; }
   $('cam').style.display = 'block'; navPush();
   document.body.style.overflow = 'hidden';
-  $('camTitle').textContent = '한도견본 스캔 촬영';
+  $('camTitle').textContent = (S.smProd ? '제품' : '포장자재') + ' 사진 스캔 촬영';
   $('camFallback').style.display = 'none';
   $('camTorch').style.display = 'none';
   $('camSample').innerHTML = ''; $('camSampBox').style.visibility = 'hidden';
@@ -4056,7 +4056,7 @@ async function openBarcodeCam(target) {
     if (!f.length) { bcNoDetector(); return; }
     BC.det = new BarcodeDetector({ formats: f });
   } catch (e) { bcNoDetector(); return; }
-  $('bcTitle').textContent = BC.target === 'form' ? '견본 바코드 스캔' : BC.target === 'prod' ? S.type + ' 바코드로 찾기' : BC.target === 'adm' ? S.admType + ' 바코드로 찾기' : BC.target === 'pchk' ? (PC.mode + ' 검사 · 바코드·QR') : BC.target === 'pchkref' ? '기준 제품 스캔' : '바코드·QR 스캔';
+  $('bcTitle').textContent = BC.target === 'form' ? (S.smProd ? '제품' : '포장자재') + ' 바코드 스캔' : BC.target === 'prod' ? S.type + ' 바코드로 찾기' : BC.target === 'adm' ? S.admType + ' 바코드로 찾기' : BC.target === 'pchk' ? (PC.mode + ' 검사 · 바코드·QR') : BC.target === 'pchkref' ? '기준 제품 스캔' : '바코드·QR 스캔';
   $('bc').style.display = 'block'; navPush();
   document.body.style.overflow = 'hidden';
   bcStatus('카메라 켜는 중…');
@@ -5248,6 +5248,7 @@ function openSampleForm(id) {
   $('smPackOnly').style.display = S.smProd ? 'none' : 'block';   // 품목명·공급업체는 포장자재 등록에만 (전에 넣은 값은 그대로 보관)
   $('smPhTitle').textContent = kindName + ' 사진';
   $('smBcLbl').textContent = kindName + ' 바코드';
+  $('smBcHint').textContent = S.smProd ? '(여러 개는 쉼표로 구분 · 병·캔·페트 바코드, 박스 바코드 등)' : '(여러 개는 쉼표로 구분 · 보조상표·지박스에 인쇄된 바코드)';
   $('smPhHint').style.display = S.smProd ? 'none' : 'block';   // 자동 비교 안내는 포장자재 한도견본에만
   $('smActiveLbl').textContent = S.smProd ? '사용 중 (해제하면 바코드로 확인에서 빠짐)' : '사용 중 (해제하면 검사 목록에서 숨김)';
   var names = {}; S.admSamples.forEach(function (x) { names[x.product] = 1; });
@@ -5339,9 +5340,9 @@ async function saveSample() {
   // 빠진 것이 있으면 한 번 알리고, [저장]을 한 번 더 눌러야 저장 (바코드는 보조상표·지박스만)
   var noBc = !smCodes.length && BC_TYPES.indexOf($('smType').value.replace('제품 ', '')) >= 0, noPh = !S.smPhoto && !(S.smEdit && S.smEdit.photoId), kn = $('smType').value.replace('제품 ', '');
   if (noBc || noPh) {
-    var ask = noBc && noPh ? '⚠ ' + kn + '의 바코드와 견본 사진이 없습니다.\n(바코드로 찾기와 자동 비교를 할 수 없습니다)'
-      : noBc ? '⚠ ' + kn + '의 바코드를 넣지 않았습니다.\n[' + (S.smProd ? '제품' : '포장자재') + ' 바코드] 칸에서 [스캔]을 눌러 넣어 주세요.\n(없으면 바코드로 찾기를 할 수 없습니다)'
-      : '견본 사진 없이 저장할까요?\n(사진이 없으면 자동 비교를 할 수 없습니다)';
+    var ask = noBc && noPh ? '⚠ ' + kn + '의 바코드와 사진이 없습니다.\n' + (S.smProd ? '(제품 품목검사에서 찾을 수 없습니다)' : '(바코드로 찾기와 자동 비교를 할 수 없습니다)')
+      : noBc ? '⚠ ' + kn + '의 바코드를 넣지 않았습니다.\n[' + (S.smProd ? '제품' : '포장자재') + ' 바코드] 칸에서 [스캔]을 눌러 넣어 주세요.\n' + (S.smProd ? '(없으면 제품 품목검사에서 찾을 수 없습니다)' : '(없으면 바코드로 찾기를 할 수 없습니다)')
+      : (S.smProd ? '제품 사진 없이 저장할까요?\n(사진이 없으면 제품 품목검사에서 사진을 보여 줄 수 없습니다)' : '포장자재 사진 없이 저장할까요?\n(사진이 없으면 자동 비교를 할 수 없습니다)');
     if (!confirmLike(ask)) return;
   }
   busy(true, (S.smProd ? '제품' : '포장자재') + ' 저장 중…');
