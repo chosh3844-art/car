@@ -309,6 +309,10 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .bcHit { background:#fff; border:2px solid var(--ok); border-radius:12px; padding:12px; margin-bottom:10px; }
   .bcHit .pn { font-size:19px; font-weight:bold; color:var(--navy); margin:4px 0 2px; overflow-wrap:anywhere; }
   .bcCode { font-family:monospace; font-size:15px; letter-spacing:1px; color:#333; word-break:break-all; overflow-wrap:anywhere; max-width:100%; }
+  .qrLink { background:#fff; border:2px solid var(--sky); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .qrLink b { font-size:17px; color:var(--navy); }
+  .qrLink .ad { font-size:14px; color:#333; word-break:break-all; margin:4px 0 2px; }
+  .qrLink .btn { text-align:center; text-decoration:none; }
   .bcMiss { background:#fff; border:2px solid var(--ng); border-radius:12px; padding:12px; margin-bottom:10px; }
   #exCv { width:100%; display:block; touch-action:none; border:1px solid var(--line); border-radius:8px; background:#eee; }
   .chkline { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:15px; }
@@ -2361,7 +2365,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-63';
+var APP_VER = '12.16-64';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3630,18 +3634,19 @@ function gtinCore(c) {
 }
 function findByCode(code) {
   code = normCode(code);
-  var core = gtinCore(code), seen = {}, exact = [], rel = [];
+  var exact = [], rel = [], keys = codeKeys(code).filter(function (k) { return k.charAt(0) !== 'G'; });
   var pool = S.samples.slice();
   (S.admSamples || []).forEach(function (a) { if (!pool.some(function (s) { return s.id === a.id; })) pool.push(a); });
   pool.forEach(function (s) {
     var cs = sampleMeta(s).c;
     if (!cs.length) return;
-    if (cs.indexOf(code) >= 0) exact.push(s);
-    else if (core && cs.some(function (c) { return gtinCore(c) === core; })) rel.push(s);
+    // QR 속 인터넷 주소·긴 코드에 들어 있는 바코드 번호도 꺼내서 비교
+    if (cs.some(function (c) { var b = codeKeys(c); return keys.some(function (k) { return b.indexOf(k) >= 0; }); })) exact.push(s);
+    else if (codeMatch(code, cs)) rel.push(s);
   });
   // 이 휴대폰에서 직접 연결해 둔 바코드
-  var local = bcLocal()[code];
-  return { exact: exact, rel: rel, local: local || '' };
+  var loc = bcLocal(), hit = Object.keys(loc).filter(function (k) { return k === code || codeMatch(code, [k]); })[0];
+  return { exact: exact, rel: rel, local: hit ? loc[hit] : '' };
 }
 function jsq(t) { return encodeURIComponent(String(t)).replace(/'/g, '%27'); }
 /* 이 휴대폰에서 직접 이어 둔 바코드 → 제품 : 지금 견본에 그 제품이 있을 때만 씀 (견본을 지우면 연결도 무시) */
@@ -3704,14 +3709,14 @@ async function bcLookup(raw, how) {
     bcSaveLast(code, products[0], how);
   } else {
     h = '<div class="bcMiss"><b style="color:var(--ng);font-size:17px">❓ 등록되지 않은 바코드입니다</b>' +
-      '<div class="bcCode" style="margin-top:4px">' + esc(code) + '</div>' +
+      (codeNum(code) ? '<div class="bcCode" style="margin-top:4px;font-size:20px;font-weight:bold">' + codeNum(code) + '</div><div class="hint" style="word-break:break-all">QR 내용: ' + esc(code) + '</div>' : '<div class="bcCode" style="margin-top:4px">' + esc(code) + '</div>') +
       '<div class="hint" style="margin-top:6px">어느 제품의 바코드인지 아래에서 고르면 연결해 둡니다.' + (S.token ? ' (관리자로 로그인되어 있어 <b>모든 휴대폰에 공유</b>됩니다)' : ' (관리자가 아니면 <b>이 휴대폰에만</b> 기억됩니다)') + '</div>' +
       '<select id="bcLinkSel" style="margin-top:8px"><option value="">제품 선택</option>' + bcProductNames().map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select>' +
       '<button class="btn" onclick="bcLink(decodeURIComponent(\'' + jsq(code) + '\'))">이 제품에 바코드 연결</button></div>';
     bcRecentAdd(code, '');
     bcSaveLast(code, '', how);
   }
-  $('bcResult').innerHTML = h;
+  $('bcResult').innerHTML = h + qrLinkBox(raw);
   S.samples.filter(function (s) { return products.indexOf(s.product) >= 0; }).forEach(function (s) { thumbInto('bt_' + s.id, s.photoId); });
   Array.prototype.forEach.call(document.querySelectorAll('#bcResult .bcPh'), function (el) {
     thumbInto(el.id, el.getAttribute('data-ph')).then(function () { if (!el.querySelector('img')) el.innerHTML = '<span class="hint">사진을 불러오지 못했습니다</span>'; });
@@ -3731,13 +3736,12 @@ function bcProductCard(code, product, related, how) {
   var pool = S.samples.slice();
   (S.admSamples || []).forEach(function (a) { if (!pool.some(function (x) { return x.id === a.id; })) pool.push(a); });
   var cand = pool.filter(function (x) { return x.product === product; });
-  var core = gtinCore(code);
-  var rank = function (x) { var cs = codesOf(x); return (cs.indexOf(code) >= 0 ? 0 : (core && cs.some(function (c) { return gtinCore(c) === core; }) ? 1 : 3)) * 2 + (isProdSample(x) ? 0 : 1) + (x.photoId ? 0 : 0.5); };
+  var rank = function (x) { var cs = codesOf(x); return (cs.indexOf(code) >= 0 ? 0 : (codeMatch(code, cs) ? 1 : 3)) * 2 + (isProdSample(x) ? 0 : 1) + (x.photoId ? 0 : 0.5); };
   cand.sort(function (a, b) { return rank(a) - rank(b); });
   var sp = cand[0], kind = sp ? showType(sp).replace('제품 ', '') : '';
   var phId = (cand.filter(function (x) { return x.photoId; })[0] || {}).photoId || '';
   var h = '<div class="bcHit"><div style="color:var(--ok);font-weight:bold">✔ 확인된 제품' + (kind ? ' (' + esc(kind) + ')' : '') + (related ? ' <span class="badge">박스·낱개 관련 바코드</span>' : '') + '</div>' +
-    '<div class="pn">' + esc(product) + '</div><div class="bcCode">' + esc(code) + (how ? ' <span class="hint">(' + esc(how) + ')</span>' : '') + '</div>';
+    '<div class="pn">' + esc(product) + '</div><div class="bcCode">' + esc(codeNum(code) || code) + (how ? ' <span class="hint">(' + esc(how) + ')</span>' : '') + '</div>';
   if (phId) h += '<div class="bcPh" id="bcPh_' + esc(sp ? sp.id : 'x') + '" data-ph="' + esc(phId) + '" onclick="if(this.querySelector(\'img\'))zoom(this.querySelector(\'img\').src)"><span class="hint">사진 불러오는 중…</span></div>';
   if (items.length) {
     h += '<div class="hint" style="margin:12px 0 6px">포장재 입고검사를 하려면 아래 포장자재를 누르세요.</div>';
@@ -3764,6 +3768,7 @@ function bcInspect(id) {
 async function bcLink(code) {
   var p = $('bcLinkSel').value;
   if (!p) { toast('제품을 골라 주세요.'); return; }
+  var full = code; code = codeNum(code) || code;   // QR 주소 대신 그 안의 바코드 번호로 저장 (일반 바코드를 찍어도 같은 제품으로 찾음)
   var loc = bcLocal(); loc[code] = p; store('pm_bclocal', JSON.stringify(loc));
   if (S.token) {
     // 관리자 : 그 제품의 견본 하나(주상표 우선)에 바코드를 붙여 구글 시트에 저장
@@ -3791,7 +3796,7 @@ async function bcLink(code) {
       finally { busy(false); }
     }
   } else toast('이 휴대폰에 연결해 두었습니다.', 2500);
-  bcLookup(code, '');
+  bcLookup(full, '');
 }
 function bcRecentAdd(code, product) { return;   // 최근 확인한 바코드 목록은 쓰지 않음
 
@@ -4078,6 +4083,19 @@ function codeKeys(raw) {
   keys.forEach(function (k) { if (k && out.indexOf(k) < 0) out.push(k); var g = gtinCore(k); if (g && out.indexOf('G' + g) < 0) out.push('G' + g); });
   return out;
 }
+/* QR에 인터넷 주소가 들어 있으면 그 화면을 여는 칸 (주소를 보고 눌러야 열림) */
+function qrLinkBox(raw) {
+  var u; try { u = new URL(String(raw || '').trim()); } catch (e) { return ''; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+  return '<div class="qrLink"><b>🔗 QR코드에 연결된 화면</b><div class="ad">' + esc(u.href) + '</div>' +
+    '<a class="btn sky" target="_blank" rel="noopener noreferrer" href="' + esc(u.href) + '">연결된 화면 열기</a>' +
+    '<div class="hint" style="margin-top:6px">' + esc(u.hostname) + ' 누리집이 열립니다. 모르는 주소면 열지 마세요.</div></div>';
+}
+function codeNum(raw) {
+  var c = normCode(raw); if (/^\d+$/.test(c)) return '';
+  var k = codeKeys(c).filter(function (x) { return /^\d{13,14}$/.test(x); })[0] || '';
+  return /^0\d{13}$/.test(k) ? k.substr(1) : k;
+}
 function codeMatch(raw, refCodes) {
   var a = codeKeys(raw);
   return refCodes.some(function (r) { var b = codeKeys(r); return a.some(function (k) { return b.indexOf(k) >= 0; }); });
@@ -4235,7 +4253,7 @@ function renderPchkLog() {
   $('pchkLog').innerHTML =
     (x.p ? '<div style="color:var(--ok);font-weight:bold">✔ 확인된 제품' + (kind ? ' (' + esc(kind) + ')' : '') + '</div><div style="font-size:18px;font-weight:bold;color:var(--navy);margin:2px 0;overflow-wrap:anywhere">' + esc(x.p) + '</div>'
          : '<div style="color:var(--ng);font-weight:bold">❓ 등록되지 않은 바코드</div>') +
-    '<div class="bcCode" style="font-size:14px">' + esc(x.c) + '</div>' +
+    '<div class="bcCode" style="font-size:14px">' + esc(codeNum(x.c) || x.c) + '</div>' +
     '<div class="hint" style="margin-top:4px">' + esc(x.t) + (x.who ? ' · ' + esc(x.who) : '') + '</div>' +
     (x.ph ? '<div id="pclPh" style="margin-top:10px;min-height:120px" onclick="if(this.querySelector(\'img\'))zoom(this.querySelector(\'img\').src)"><span class="hint">사진 불러오는 중…</span></div>' : '');
   if (x.ph) thumbInto('pclPh', x.ph).then(function () { var el = $('pclPh'); if (el && !el.querySelector('img')) el.innerHTML = '<span class="hint">사진을 불러오지 못했습니다</span>'; });
