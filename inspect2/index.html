@@ -2331,7 +2331,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-50';
+var APP_VER = '12.16-51';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -4470,7 +4470,7 @@ function logDetail(i) {
   if (r.resultPhotoId) h += '<div class="cmp" style="margin-top:12px"><div class="cap"><span style="color:var(--ng)">■ 자동 비교 결과 (왼쪽 견본 · 오른쪽 입고품)</span></div><div class="box" id="mdC"></div></div>';
   h += '<div class="cmp sample" style="margin-top:12px"><div class="cap"><span style="color:var(--sky)">■ 한도견본</span></div><div class="box" id="mdS"></div></div>';
   r.photoIds.forEach(function (p, k) { h += '<div class="cmp recv" style="margin-top:12px"><div class="cap"><span style="color:#e08a00">■ 입고품 사진</span></div><div class="box" id="mdR' + k + '"></div></div>'; });
-  h += '<div id="logDelBox"><button class="btn line" style="color:#c62828;border-color:#c62828;margin-top:14px" onclick="askDeleteLog(' + i + ')">🗑 이 검사 기록 삭제</button></div>';
+  h += '<div id="logDelBox">' + logDelBtn(i) + '</div>';
   h += '<button class="btn line" onclick="closeModal()">닫기</button>';
   $('modalIn').innerHTML = h; $('modal').style.display = 'block'; $('modal').scrollTop = 0; navPush();
   if (r.resultPhotoId) fillImg('mdC', r.resultPhotoId);
@@ -4483,16 +4483,43 @@ function hdrH() { try { var h = document.querySelector('header'); if (h) documen
 window.addEventListener('resize', hdrH); setTimeout(hdrH, 0); setTimeout(hdrH, 800);
 /* 많이 내려가면 '맨 위로' 버튼 보이기 */
 window.addEventListener('scroll', function () { var b = $('toTop'); if (b) b.style.display = window.pageYOffset > 600 ? 'block' : 'none'; }, { passive: true });
-/* ---------- 검사 기록 삭제 (관리자만) ---------- */
-function askDeleteLog(i) {
-  var r = S.logs[i]; if (!r) return;
-  if (!S.token) {
-    $('logDelBox').innerHTML = '<div class="msg warn" style="margin-top:14px">검사 기록 삭제는 <b>관리자</b>만 할 수 있습니다. 아래 [견본관리]에서 관리자로 로그인한 뒤 다시 열어 주세요.</div>';
-    return;
-  }
-  $('logDelBox').innerHTML = '<div class="msg ng" style="margin-top:14px"><b>' + esc(r.id) + '</b> (' + esc(r.product || r.name) + ' · ' + esc(r.type) + ' · ' + esc(r.time) + ')<br>이 검사 기록을 삭제할까요? <b>되돌릴 수 없습니다.</b></div>' +
-    '<div class="row"><button class="btn line" style="margin:0" onclick="logDetail(' + i + ')">취소</button><button class="btn" style="margin:0;background:#c62828" onclick="doDeleteLog(' + i + ')">삭제</button></div>';
+/* ---------- 검사 기록 삭제 (관리자만) ----------
+   [삭제] → 로그인해 둔 휴대폰이면 바로 확인 창, 아니면 그 자리에서 비밀번호 입력 → 확인 → 삭제 */
+function logDelBtn(i) { return '<button class="btn line" style="color:#c62828;border-color:#c62828;margin-top:14px" onclick="askDeleteLog(' + i + ')">🗑 이 검사 기록 삭제</button>'; }
+function logDelShow(html) {
+  var el = $('logDelBox'); if (!el) return;
+  el.innerHTML = html;
   setTimeout(function () { try { var m = $('modal'); m.scrollTop = m.scrollHeight; } catch (e) { } }, 30);
+}
+function logDelCancel(i) { logDelShow(logDelBtn(i)); }
+async function askDeleteLog(i) {
+  var r = S.logs[i]; if (!r) return;
+  if (!S.token && store('pm_adm')) {   // 이 휴대폰에서 로그인한 적이 있으면 비밀번호 없이 이어서
+    busy(true, '관리자 확인 중…');
+    try { adminSet(await run('adminResume', store('pm_adm'))); }
+    catch (e) {
+      if (!/로그인|만료|비밀번호/.test(errText(e))) { logDelShow('<div class="msg ng" style="margin-top:14px">' + esc(errText(e)) + '</div>' + logDelBtn(i)); return; }
+      store('pm_adm', '');
+    } finally { busy(false); }
+  }
+  if (!S.token) { logDelLogin(i); return; }
+  logDelShow('<div class="msg ng" style="margin-top:14px"><b>' + esc(r.id) + '</b> (' + esc(r.product || r.name) + ' · ' + esc(r.type) + ' · ' + esc(r.time) + ')<br>이 검사 기록을 삭제할까요? <b>되돌릴 수 없습니다.</b></div>' +
+    '<div class="row"><button class="btn line" style="margin:0" onclick="logDelCancel(' + i + ')">취소</button><button class="btn" id="logDelYes" style="margin:0;background:#c62828" onclick="doDeleteLog(' + i + ')">삭제</button></div>');
+}
+function logDelLogin(i, note) {
+  logDelShow('<div class="msg warn" style="margin-top:14px">' + (note ? esc(note) + '<br>' : '') + '검사 기록은 <b>관리자</b>만 삭제할 수 있습니다. 관리자 비밀번호를 넣어 주세요.</div>' +
+    '<input id="logDelPw" type="password" inputmode="numeric" autocomplete="off" placeholder="관리자 비밀번호" onkeydown="if(event.key===\'Enter\')logDelLoginGo(' + i + ')">' +
+    '<div class="row" style="margin-top:8px"><button class="btn line" style="margin:0" onclick="logDelCancel(' + i + ')">취소</button><button class="btn" style="margin:0" onclick="logDelLoginGo(' + i + ')">확인</button></div>');
+}
+async function logDelLoginGo(i) {
+  var pw = $('logDelPw').value.trim();
+  if (!pw) { toast('비밀번호를 입력해 주세요.'); return; }
+  $('logDelPw').blur();
+  busy(true, '확인 중…');
+  try { adminSet(await run('adminLogin', pw)); }
+  catch (e) { logDelLogin(i, errText(e)); return; }
+  finally { busy(false); }
+  askDeleteLog(i);
 }
 async function doDeleteLog(i) {
   var r = S.logs[i]; if (!r) return;
@@ -4500,14 +4527,14 @@ async function doDeleteLog(i) {
   try {
     await run('deleteInspection', S.token, r.id);
     closeModal();
-    S.logs.splice(i, 1);
+    var k = S.logs.indexOf(r); if (k >= 0) S.logs.splice(k, 1);
     renderLogs();
     toast('삭제했습니다: ' + r.id, 2600);
   } catch (e) {
     var t = errText(e);
-    if (/deleteInspection|알 수 없|없는 기능|not a function|not defined|unknown/i.test(t)) t = '구글 시트 쪽에 「검사 기록 삭제」 기능이 아직 없습니다. 시트의 앱스 스크립트에 기능을 추가한 뒤 쓸 수 있습니다.';
-    $('logDelBox').innerHTML = '<div class="msg ng" style="margin-top:14px">' + esc(t) + '</div>';
-    if (/로그인|권한|token/i.test(t)) { S.token = null; store('pm_adm', ''); }
+    if (/로그인|만료/.test(t)) { S.token = null; store('pm_adm', ''); logDelLogin(i, t); return; }
+    var none = /deleteInspection|알 수 없|없는 기능|허용되지|지원하지|not a function|not defined|unknown/i.test(t);
+    logDelShow('<div class="msg ng" style="margin-top:14px">' + (none ? '<b>삭제하지 못했습니다.</b><br>구글 시트 쪽에 「검사 기록 삭제」 기능이 아직 없습니다. 시트의 앱스 스크립트에 기능을 추가해야 합니다.<br><span class="hint">(' + esc(t) + ')</span>' : '삭제하지 못했습니다: ' + esc(t)) + '</div>' + logDelBtn(i));
   } finally { busy(false); }
 }
 
@@ -4524,10 +4551,13 @@ async function openAdmin() {
   }
   $('admPw').value = ''; show('pg-login');
 }
-function adminEnter(r) {
+function adminSet(r) {   // 관리자 로그인 자료만 넣기 (화면은 그대로)
   S.token = r.token; S.admSamples = r.samples || []; metaFrom(S.admSamples);
   store('pm_adm', r.token);
   $('setMail').value = r.mail || ''; $('setFactory').value = r.factory || '';
+}
+function adminEnter(r) {
+  adminSet(r);
   monthOptions('repMonth'); msg('repMsg');
   renderAdmin();
   S.history = ['pg-home'];
