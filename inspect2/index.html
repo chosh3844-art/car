@@ -2317,7 +2317,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-46';
+var APP_VER = '12.16-47';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3488,7 +3488,18 @@ function findByCode(code) {
   return { exact: exact, rel: rel, local: local || '' };
 }
 function jsq(t) { return encodeURIComponent(String(t)).replace(/'/g, '%27'); }
-function bcLocal() { try { return JSON.parse(store('pm_bclocal') || '{}') || {}; } catch (e) { return {}; } }
+/* 이 휴대폰에서 직접 이어 둔 바코드 → 제품 : 지금 견본에 그 제품이 있을 때만 씀 (견본을 지우면 연결도 무시) */
+function bcLocal() {
+  var m; try { m = JSON.parse(store('pm_bclocal') || '{}') || {}; } catch (e) { m = {}; }
+  var names = {};
+  S.samples.forEach(function (x) { names[x.product] = 1; });
+  (S.admSamples || []).forEach(function (x) { names[x.product] = 1; });
+  if (!Object.keys(names).length) return {};   // 견본 목록을 아직 못 받았으면 쓰지 않음
+  var out = {}, changed = false;
+  Object.keys(m).forEach(function (c) { if (names[m[c]]) out[c] = m[c]; else changed = true; });
+  if (changed) store('pm_bclocal', JSON.stringify(out));   // 지워진 제품의 연결은 정리
+  return out;
+}
 
 /* ---------- 바코드 화면 ---------- */
 function openBarcodePage(keep) {
@@ -4051,16 +4062,17 @@ function pchkFinish() {
 function bcSaveLast(code, product, how) {
   var pool = S.samples.slice();
   (S.admSamples || []).forEach(function (a) { if (!pool.some(function (x) { return x.id === a.id; })) pool.push(a); });
-  var cand = pool.filter(function (x) { return product && x.product === product && x.photoId; });
+  var cand = pool.filter(function (x) { return product && x.product === product; });
   cand.sort(function (a, b) {   // 읽은 바코드가 등록된 견본 → 제품 견본 → 나머지
     var sa = (codesOf(a).indexOf(code) >= 0 ? 0 : 2) + (isProdSample(a) ? 0 : 1), sb = (codesOf(b).indexOf(code) >= 0 ? 0 : 2) + (isProdSample(b) ? 0 : 1);
     return sa - sb;
   });
-  var sp = cand[0];
-  store('pm_bclast', JSON.stringify({ c: code, p: product || '', t: today() + ' ' + nowHM(), ph: sp ? sp.photoId : '', ty: sp ? showType(sp) : '', who: $('inspector').value.trim(), h: how || '' }));
+  var sp = cand[0], php = cand.filter(function (x) { return x.photoId; })[0];
+  store('pm_bclast', JSON.stringify({ c: code, p: product || '', t: today() + ' ' + nowHM(), ph: php ? php.photoId : '', ty: sp ? showType(sp) : '', who: $('inspector').value.trim(), h: how || '' }));
 }
 function renderPchkLog() {
   var x; try { x = JSON.parse(store('pm_bclast') || 'null'); } catch (e) { x = null; }
+  if (x && x.p && S.samples.length && !S.samples.some(function (s) { return s.product === x.p; }) && !(S.admSamples || []).some(function (s) { return s.product === x.p; })) { store('pm_bclast', ''); x = null; }   // 지워진 제품
   $('pchkLogCard').style.display = x ? 'block' : 'none';
   if (!x) return;
   var kind = String(x.ty || '').replace('제품 ', '');
