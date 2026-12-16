@@ -218,6 +218,12 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .pmenu button:active { background:#e8f1fb; }
   .pmenu .ic { font-size:36px; width:48px; text-align:center; flex:0 0 auto; }
   .pmenu .tt { font-size:19px; font-weight:bold; display:block; }
+  #pchkBtn { border:0; color:#fff; background:linear-gradient(135deg,#0b6e4f,#14875f); padding:20px 16px; box-shadow:0 4px 14px rgba(20,40,80,.18); }
+  #pchkBtn:active { background:#095a41; }
+  #pchkBtn .ds { color:#fff; font-size:14px; }
+  #pchkCnt { margin-top:8px !important; padding:4px 12px; border-radius:99px; background:#fff; color:#0b6e4f !important; font-weight:bold; width:fit-content; }
+  #pchkCnt:empty { display:none; }
+  #pchkCnt.none { background:#ffe08a; color:#5f4300 !important; }
   .pmenu .ds { font-size:13px; color:var(--gray); display:block; margin-top:3px; }
   /* 견본관리 윗부분(포장재/제품 · 찾기 · 등록 · 종류 탭)은 내려도 계속 보이게 */
   #admTop { position:sticky; top:var(--hdrh, 64px); z-index:15; background:var(--bg); margin:-4px -2px 0; padding:8px 2px 6px; box-shadow:0 6px 8px -8px rgba(0,0,0,.25); }
@@ -345,7 +351,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <h2 style="font-size:18px">🔍 제품확인 검사 <span class="hint">(바코드·QR 겸용)</span></h2>
       <div class="hint" style="margin:-4px 0 10px">지박스·상표의 바코드·QR을 읽으면 어떤 제품인지 알려 줍니다.</div>
       <div class="pmenu">
-        <button id="pchkBtn" onclick="S.history=['pg-main','pg-pchk'];openBarcodePage(true)"><span class="ic"><span class="bcico" style="color:var(--navy)"></span></span><span><span class="tt">바코드로 확인 <span style="font-size:15px">(지박스·상표)</span></span><span class="ds">어떤 제품의 바코드인지만 알아보기</span><span class="ds" id="pchkCnt" style="font-weight:bold"></span></span></button>
+        <button id="pchkBtn" onclick="S.history=['pg-main','pg-pchk'];openBarcodePage(true)"><span class="ic"><span class="bcico" style="color:#fff"></span></span><span><span class="tt">바코드로 확인 <span style="font-size:15px">(지박스·상표)</span></span><span class="ds">어떤 제품의 바코드인지만 알아보기</span><span class="ds" id="pchkCnt"></span></span></button>
       </div>
     </div>
     <div class="card" id="pchkLogCard" style="display:none">
@@ -2283,10 +2289,10 @@ function renderTypeGrid() {
       '<small>' + (n ? '제품 ' + n + '개' + (d ? ' · 오늘 ' + d + '건 검사' : '') : '견본 없음') + '</small></button>';
   }).join('');
 }
-/* 제품확인 검사 메뉴 : 등록된 제품 견본 수 표시, 없으면 포장재와 같이 흐리게 「견본 없음」 */
+/* 제품확인 검사 메뉴 : 등록된 제품 견본 수 표시, 없으면 「견본 없음」 */
 function renderPchkCnt() {
   var el = $('pchkCnt'); if (!el) return;
-  if (!S.loaded) { el.textContent = ''; $('pchkBtn').style.opacity = ''; return; }   // 자료를 받기 전에는 「견본 없음」으로 잘못 표시하지 않음
+  if (!S.loaded) { el.textContent = ''; return; }   // 자료를 받기 전에는 「견본 없음」으로 잘못 표시하지 않음
   var n = { '지박스': 0, '상표': 0 }, sum = 0;
   S.samples.forEach(function (s) {
     var a = (S.admSamples || []).filter(function (x) { return x.id === s.id; })[0];
@@ -2295,7 +2301,7 @@ function renderPchkCnt() {
     if (k in n) { n[k]++; sum++; }
   });
   el.textContent = sum ? ['지박스', '상표'].map(function (k) { return k + ' ' + (n[k] ? n[k] + '개' : '견본 없음'); }).join(' · ') : '견본 없음';
-  $('pchkBtn').style.opacity = sum ? '' : '.55';
+  el.classList.toggle('none', !sum);   // 견본이 없으면 노란 표시 (버튼은 흐리게 하지 않음)
 }
 function openType(t) {
   var nm = $('inspector').value.trim();
@@ -2331,7 +2337,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-51';
+var APP_VER = '12.16-52';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
