@@ -2367,7 +2367,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-65';
+var APP_VER = '12.16-66';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3217,7 +3217,9 @@ async function finishCompare(sC, pC, quad, how, sampleQuad) {
 }
 
 /* ---------- 글자 비교 (뒤에서 자동 진행) ---------- */
+var USE_OCR = false;   // 글자 비교 사용 여부 (false : 칸·확인 창·기록 모두에서 뺌)
 function startOcr() {
+  if (!USE_OCR) { S.cmp.text = null; renderOcr(); return; }
   var c = S.cmp, sel = S.sel, myId = (S.ocrSeq = (S.ocrSeq || 0) + 1);
   c.text = { state: 'run' };
   renderOcr();
@@ -3248,6 +3250,7 @@ function startOcr() {
   }, 300);
 }
 function ocrSummary() {
+  if (!USE_OCR) return '';
   var t = S.cmp && S.cmp.text;
   if (!t || t.state === 'run') return '글자 비교 진행 중이었음(미완료)';
   if (t.state === 'err') return '글자 비교 실패: ' + t.msg;
