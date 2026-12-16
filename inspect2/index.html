@@ -192,8 +192,10 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #diffList canvas { width:100%; display:block; border-radius:5px; border:1.5px solid #2b8fd6; background:#eee; }
   #diffList span + span canvas { border-color:#d32f2f; }
   #cmpMsg .msg { margin-top:4px; padding:7px 10px; font-size:13px; }
-  #ocrBox .msg { margin-top:4px; padding:7px 10px; font-size:13px; display:flex; align-items:center; gap:8px; }
-  #ocrBox .msg span { flex:1; }
+  #fineBox .msg, #ocrBox .msg { margin-top:4px; padding:7px 10px; font-size:13px; display:flex; align-items:center; gap:8px; }
+  #fineBox .btn.line { margin:6px 0 0; padding:9px 8px; font-size:15px; }
+  #fineBox .msg .btn { flex:0 0 auto; width:auto; margin:0; }
+  #fineBox .msg span, #ocrBox .msg span { flex:1; }
   #ocrBox .btn { padding:6px 10px; font-size:13px; }
   .tdiff { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:15px; line-height:1.6; word-break:break-all; }
   .tdiff del { background:#ffe0e0; color:#c62828; text-decoration:line-through; padding:0 2px; }
@@ -440,6 +442,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div class="viewtabs" id="viewTabs"></div>
     <div class="viewbox" id="viewBox"><canvas id="viewCv"></canvas><div class="lbl" id="viewLbl"></div></div>
     <div id="ocrBox"></div>
+    <div id="fineBox"></div>
     <div class="result-sum" id="resultSum"></div>
     <div id="cmpMsg"></div>
     <select id="sens" style="display:none"><option>10%</option><option>30%</option><option>50%</option><option selected>70%</option><option>90%</option></select>
@@ -2367,7 +2370,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-66';
+var APP_VER = '12.16-67';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3294,8 +3297,20 @@ function rerunDiff(noDraw) {
   if (!S.cmp) return;
   var c = S.cmp;
   c.excl = sampleExcl(S.sel);
-  if (c.excl.length && (!c.Bx || c.BxOf !== c.B)) { c.Bx = applyExcl(c.B, c.W, c.H, c.excl, c.sampleQuad, c.sCw, c.sCh); c.BxOf = c.B; }   // 비교 크기를 바꾸면 다시 계산
-  var r = computeDiffData(c.A, c.excl.length ? c.Bx : c.B, c.W, c.H, $('sens').value);
+  var sv = $('sens').value, b0 = c.fine ? c.fineOrig : c, r;   // 정밀 비교 중에도 기본 비교는 원래 크기에서 한 결과를 씀
+  if (c.fine && b0.res && b0.resSens === sv) r = b0.res;
+  else {
+    b0.excl = c.excl;
+    if (c.excl.length && (!b0.Bx || b0.BxOf !== b0.B)) { b0.Bx = applyExcl(b0.B, b0.W, b0.H, c.excl, b0.sampleQuad, b0.sCw, b0.sCh); b0.BxOf = b0.B; }   // 비교 크기를 바꾸면 다시 계산
+    r = computeDiffData(b0.A, c.excl.length ? b0.Bx : b0.B, b0.W, b0.H, sv);
+    b0.res = r; b0.resSens = sv;
+  }
+  if (r.ok && c.fine) {   // 기본 비교 결과를 정밀 비교 크기에 맞춰 늘리고, 글씨에서 찾은 곳을 더함
+    var kx = c.W / b0.W, r2 = {}, k2; for (k2 in r) r2[k2] = r[k2];
+    r2.grid = { bs: r.grid.bs * kx, gw: r.grid.gw, gh: r.grid.gh, mask: r.grid.mask };
+    r2.boxes = joinFine(r.boxes.map(function (b) { return { x: b.x * kx, y: b.y * kx, w: b.w * kx, h: b.h * kx }; }), c.fine.boxes);
+    r2.count = r2.boxes.length; r = r2;
+  }
   c.res = r;
   if (r.ok) r.boxes = readOrder(r.boxes, c.H);   // 번호는 위에서 아래, 왼쪽에서 오른쪽 순서
   var sum = '', m = '';
@@ -3338,6 +3353,7 @@ function rerunDiff(noDraw) {
   $('resultSum').innerHTML = sum;
   $('cmpMsg').innerHTML = m;
   drawThumbs();
+  renderFine();
   if (!noDraw) drawView(); else setTimeout(fitView, 0);
 }
 function renderDiffCanvas() {
@@ -3391,6 +3407,147 @@ function drawMarksOrig(g) {
     g.fillStyle = '#ff1744'; g.fillRect(tx, ty, tw, fs * 1.15);
     g.fillStyle = '#fff'; g.fillText(String(n + 1), tx + fs * 0.25, ty + fs * 0.95);
   });
+}
+/* ---------- 글씨 정밀 비교 (시험용) ----------
+   글씨를 한 자씩 잘라 위치를 다시 맞추고, 다른 글씨들의 평소 오차보다 유난히 다른 것만 찾음 */
+function fineText(A, B, W, H, opt) {
+  opt = opt || {};
+  var la0 = localAlign(A, B, W, H, { search: 5, edgeSkip: 1, mr: 2 }), B1 = la0.B;
+  var N = W * H, a = new Float32Array(N), b = new Float32Array(N), i, x, y;
+  var bg = blurGap_(A, B1, W, H);
+  for (i = 0; i < N; i++) { var j = i * 4; a[i] = 0.299 * A[j] + 0.587 * A[j + 1] + 0.114 * A[j + 2]; b[i] = B1[j + 3] > 200 ? 0.299 * B1[j] + 0.587 * B1[j + 1] + 0.114 * B1[j + 2] : -1; }
+  var bad = new Uint8Array(N); for (i = 0; i < N; i++) if (b[i] < 0) { bad[i] = 1; b[i] = a[i]; }
+  if (opt.glare !== 0) {   // 빛 반사로 하얗게 날아간 곳은 비교하지 않음
+    var gl = new Float32Array(N); for (i = 0; i < N; i++) { var j2 = i * 4; if (B1[j2] >= 248 && B1[j2 + 1] >= 248 && B1[j2 + 2] >= 248 && a[i] < 225) gl[i] = 1; }
+    boxBlur(gl, W, H, 3); for (i = 0; i < N; i++) if (gl[i] > 0.05) bad[i] = 1;
+  }
+  if (bg && bg.sg > 0) { if (bg.a) gaussBlur1_(a, W, H, bg.sg); else gaussBlur1_(b, W, H, bg.sg); }
+  boxBlur1(a); boxBlur1(b);
+  function boxBlur1(s) { gaussBlur1_(s, W, H, 0.6); }
+  // 글씨(주변보다 진하거나 밝은 곳) 찾기 — 견본·입고품 어느 쪽에 있어도 포함
+  var R = Math.max(10, Math.round(Math.max(W, H) / 110));
+  var ma = boxBlur(Float32Array.from(a), W, H, R), mb = boxBlur(Float32Array.from(b), W, H, R);
+  var T = opt.ink || 22, ink = new Uint8Array(N), mg = Math.max(8, Math.round(Math.min(W, H) * 0.022));
+  for (y = mg; y < H - mg; y++) for (x = mg; x < W - mg; x++) { i = y * W + x; if (!bad[i] && (Math.abs(a[i] - ma[i]) > T || Math.abs(b[i] - mb[i]) > T)) ink[i] = 1; }
+  // 이어진 덩어리
+  var lab = new Int32Array(N), st = [], comps = [], maxS = Math.max(W, H) * 0.06;
+  for (i = 0; i < N; i++) {
+    if (!ink[i] || lab[i]) continue;
+    var x0 = W, y0 = H, x1 = 0, y1 = 0, n = 0; lab[i] = comps.length + 1; st.push(i);
+    while (st.length) {
+      var c = st.pop(), cx = c % W, cy = (c - cx) / W; n++;
+      if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+      for (var oy = -1; oy <= 1; oy++) for (var ox = -1; ox <= 1; ox++) { var k = c + oy * W + ox; if (ink[k] && !lab[k]) { lab[k] = lab[i]; st.push(k); } }
+    }
+    comps.push({ x0: x0, y0: y0, x1: x1 + 1, y1: y1 + 1, n: n });
+  }
+  // 긴 선(밑줄·표 선)은 기본 비교가 맡으므로 뺌 : 같은 줄에 얇은 조각이 길게 이어지면 선으로 봄
+  var thinSpan = function (hz) {
+    var th = comps.filter(function (c) { var w = c.x1 - c.x0, h = c.y1 - c.y0, t = hz ? h : w, l = hz ? w : h; return t <= 16 && l >= t * 1.2; });
+    th.sort(function (p, q) { return hz ? p.x0 - q.x0 : p.y0 - q.y0; });
+    th.forEach(function (c) {   // 빈틈 14픽셀 이하로 이어지는 조각을 따라감
+      if (c.line) return;
+      var run = [c], s0 = hz ? c.x0 : c.y0, end = hz ? c.x1 : c.y1, p = hz ? (c.y0 + c.y1) / 2 : (c.x0 + c.x1) / 2;
+      th.forEach(function (o) {
+        if (o === c) return; var a0 = hz ? o.x0 : o.y0, a1 = hz ? o.x1 : o.y1, q = hz ? (o.y0 + o.y1) / 2 : (o.x0 + o.x1) / 2;
+        if (a0 >= s0 && a0 <= end + 14 && Math.abs(q - p) <= 5) { run.push(o); end = Math.max(end, a1); p = q; }
+      });
+      if (end - s0 >= (hz ? W : H) * 0.08) run.forEach(function (o) { o.line = 1; });
+    });
+  };
+  thinSpan(true); thinSpan(false);
+  var g = [];
+  comps.forEach(function (c) {
+    var w = c.x1 - c.x0, h = c.y1 - c.y0; if (c.n < 5 || c.line || h > maxS && w > maxS) return;
+    if (h > maxS || w > h * 1.7 && w > 10) {   // 붙은 글씨는 알맞은 크기로 나눔
+      var s = Math.max(14, Math.min(h, maxS)), nx = Math.max(1, Math.round(w / s)), ny = Math.max(1, Math.round(h / s));
+      for (var q = 0; q < ny; q++) for (var p = 0; p < nx; p++) g.push({ x0: Math.round(c.x0 + w * p / nx), x1: Math.round(c.x0 + w * (p + 1) / nx), y0: Math.round(c.y0 + h * q / ny), y1: Math.round(c.y0 + h * (q + 1) / ny), big: h > maxS || w > maxS * 4 });
+    } else g.push(c);
+  });
+  // ① 글씨마다 어긋난 거리 (둘레까지 넉넉히 보고)
+  function samp(s, fx, fy) { var xi = Math.floor(fx), yi = Math.floor(fy); if (xi < 0 || yi < 0 || xi >= W - 1 || yi >= H - 1) return s[clampi(Math.round(fy), 0, H - 1) * W + clampi(Math.round(fx), 0, W - 1)]; var u = fx - xi, v = fy - yi, o = yi * W + xi; return (s[o] * (1 - u) + s[o + 1] * u) * (1 - v) + (s[o + W] * (1 - u) + s[o + W + 1] * u) * v; }
+  function ssd(X0, Y0, X1, Y1, dx, dy, step) {   // 밝기 차이를 뺀 닮은 정도
+    var n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+    for (var yy = Y0; yy < Y1; yy += step) for (var xx = X0; xx < X1; xx += step) { var p = a[yy * W + xx], q = samp(b, xx + dx, yy + dy); n++; sa += p; sb += q; saa += p * p; sbb += q * q; sab += p * q; }
+    var va = saa - sa * sa / n, vb = sbb - sb * sb / n; return (sab - sa * sb / n) / Math.sqrt(va * vb + 1);
+  }
+  g.forEach(function (c) {
+    var px = 26, py = 8, X0 = Math.max(0, c.x0 - px), X1 = Math.min(W, c.x1 + px), Y0 = Math.max(0, c.y0 - py), Y1 = Math.min(H, c.y1 + py), best = -2, bx = 0, by = 0;
+    for (var dy = -3; dy <= 3; dy++) for (var dx = -3; dx <= 3; dx++) { var v = ssd(X0, Y0, X1, Y1, dx, dy, 2); if (v > best) { best = v; bx = dx; by = dy; } }
+    for (var s = 0.5; s >= 0.25; s /= 2) { var c0x = bx, c0y = by; for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; v = ssd(X0, Y0, X1, Y1, c0x + dx * s, c0y + dy * s, 2); if (v > best) { best = v; bx = c0x + dx * s; by = c0y + dy * s; } } }
+    c.dx = bx; c.dy = by; c.cx = (c.x0 + c.x1) / 2; c.cy = (c.y0 + c.y1) / 2;
+  });
+  // ② 밝기 맞춘 뒤 남는 차이
+  g.forEach(function (c) {
+    var px = 30, py = 10, X0 = Math.max(0, c.x0 - px), X1 = Math.min(W, c.x1 + px), Y0 = Math.max(0, c.y0 - py), Y1 = Math.min(H, c.y1 + py), n = 0, sa = 0, sb = 0, sbb = 0, sab = 0, lo = 999, hi = -999, yy, xx;
+    for (yy = Y0; yy < Y1; yy += 2) for (xx = X0; xx < X1; xx += 2) { var p = a[yy * W + xx], q = samp(b, xx + c.dx, yy + c.dy); n++; sa += p; sb += q; sbb += q * q; sab += p * q; if (p < lo) lo = p; if (p > hi) hi = p; }
+    var k = clampi((sab - sa * sb / n) / (sbb - sb * sb / n + 1), 0.5, 2), m = (sa - k * sb) / n, con = Math.max(25, hi - lo);
+    var best = 1e9, bs = 0;
+    for (var t = 0; t < 5; t++) {
+      var ddx = [0, .35, -.35, 0, 0][t], ddy = [0, 0, 0, .35, -.35][t], w = c.x1 - c.x0 + 4, h = c.y1 - c.y0 + 4, d = new Float32Array(w * h), sum = 0;
+      for (yy = 0; yy < h; yy++) for (xx = 0; xx < w; xx++) { var X = c.x0 - 2 + xx, Y = c.y0 - 2 + yy; var v = (a[Y * W + X] - k * samp(b, X + c.dx + ddx, Y + c.dy + ddy) - m) / con; d[yy * w + xx] = v; sum += v * v; }
+      var mx = 0;   // 3×3 평균 중 가장 큰 차이
+      for (yy = 1; yy < h - 1; yy++) for (xx = 1; xx < w - 1; xx++) { var e = 0; for (var q1 = -1; q1 <= 1; q1++) for (var q2 = -1; q2 <= 1; q2++) e += d[(yy + q1) * w + xx + q2]; e = Math.abs(e) / 9; if (e > mx) mx = e; }
+      if (mx < best) { best = mx; bs = Math.sqrt(sum / (w * h)); }
+    }
+    c.mx = c.big ? best / 2.2 : best;   // 큰 무늬·긴 선의 테두리는 기본 비교가 맡으므로 아주 뚜렷할 때만
+     c.rms = bs;
+  });
+  var v = g.map(function (c) { return c.mx; }).sort(function (p, q) { return p - q; }), med = v.length ? v[v.length >> 1] : 0;
+  // ③ 다른 글씨들의 평소 오차보다 유난히 큰 것만 고름 (사진이 흐리면 기준이 저절로 높아짐)
+  var th = Math.max(opt.min || 0.18, med * (opt.k || 2.7)), box = g.filter(function (c) { return c.mx > th; }).map(function (c) { return { x: c.x0, y: c.y0, w: c.x1 - c.x0, h: c.y1 - c.y0, mx: c.mx }; });
+  var gap = Math.max(4, Math.round(Math.max(W, H) / 400)), again = true;   // 한 글자가 조각난 것만 하나로
+  while (again) {
+    again = false;
+    for (var p1 = 0; p1 < box.length && !again; p1++) for (var p2 = p1 + 1; p2 < box.length; p2++) {
+      var u = box[p1], w2 = box[p2];
+      if (u.x - gap < w2.x + w2.w && w2.x - gap < u.x + u.w && u.y - gap < w2.y + w2.h && w2.y - gap < u.y + u.h) {
+        var nx0 = Math.min(u.x, w2.x), ny0 = Math.min(u.y, w2.y);
+        box[p1] = { x: nx0, y: ny0, w: Math.max(u.x + u.w, w2.x + w2.w) - nx0, h: Math.max(u.y + u.h, w2.y + w2.h) - ny0, mx: Math.max(u.mx, w2.mx) };
+        box.splice(p2, 1); again = true; break;
+      }
+    }
+  }
+  return { g: g, blur: bg, boxes: box, med: med, th: th, n: g.length };
+}
+/* 시험 버튼 : 관리자로 로그인한 휴대폰에만 보임. 누르지 않으면 지금 방식 그대로 */
+function renderFine() {
+  var el = $('fineBox'), c = S.cmp; if (!el) return;
+  if (!c || !c.res || !c.res.ok || !(S.token || store('pm_adm'))) { el.innerHTML = ''; return; }
+  el.innerHTML = c.fine
+    ? '<div class="msg info"><span>🔬 <b>글씨 정밀 비교(시험)</b><br>지금 방식 ' + c.fineOrig.res.count + '곳 → 정밀 비교 <b>' + c.res.count + '곳</b></span><button class="btn line sm" onclick="fineToggle()">지금 방식으로</button></div>'
+    : '<button class="btn line" id="fineBtn" onclick="fineToggle()">🔬 글씨 정밀 비교 (시험)</button>';
+}
+async function fineToggle() {
+  var c = S.cmp; if (!c) return;
+  if (c.fine) {   // 지금 방식으로 되돌리기
+    S.cmp = c.fineOrig;
+    if (c.fineOrig.fineMax !== cmpMax() && !S.cmp.sampleQuad) { busy(true, '지금 방식으로 되돌리는 중…'); await sleep(30); try { await resizeCmp(cmpMax()); } finally { busy(false); } }
+    rerunDiff(); return;
+  }
+  busy(true, '글씨를 한 자씩 맞춰 보는 중… (몇 초 걸립니다)'); await sleep(50);
+  c.fineMax = cmpMax();
+  var n = {}, k; for (k in c) n[k] = c[k];
+  n.fineOrig = c; n.okImg = 0;
+  S.cmp = n;
+  try {
+    if (!n.sampleQuad) await resizeCmp(2400, true);
+    if (S.cmp !== n) return;
+    n.excl = sampleExcl(S.sel);
+    if (n.excl.length && n.BxOf !== n.B) { n.Bx = applyExcl(n.B, n.W, n.H, n.excl, n.sampleQuad, n.sCw, n.sCh); n.BxOf = n.B; }
+    n.fine = fineText(n.A, n.excl.length ? n.Bx : n.B, n.W, n.H);
+    n.fine.g = null;
+    rerunDiff();
+  } catch (e) { S.cmp = c; rerunDiff(); toast('정밀 비교를 하지 못했습니다: ' + errText(e), 4000); }
+  finally { busy(false); }
+}
+/* 기본 비교 네모 + 정밀 비교 네모 (겹치면 하나로) */
+function joinFine(base, add) {
+  var out = base.map(function (b) { return { x: b.x, y: b.y, w: b.w, h: b.h }; });
+  add.forEach(function (f) {
+    if (!out.some(function (o) { return f.x < o.x + o.w && o.x < f.x + f.w && f.y < o.y + o.h && o.y < f.y + f.h; })) out.push({ x: f.x, y: f.y, w: f.w, h: f.h });
+  });
+  return out;
 }
 /* 차이 번호 순서 : 위에서 아래로, 같은 높이는 왼쪽에서 오른쪽으로 */
 function readOrder(list, H) {
@@ -3540,7 +3697,7 @@ async function setSens(v) {
   $('sens').value = v;
   document.querySelectorAll('#sensSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
   store('pm_sens', v);
-  if (cmpMax() !== before && S.cmp && !S.cmp.sampleQuad) {
+  if (cmpMax() !== before && S.cmp && !S.cmp.sampleQuad && !S.cmp.fine) {
     busy(true, cmpMax() > before ? '정밀 비교(2,400픽셀)로 다시 맞추는 중…' : '빠른 비교로 바꾸는 중…'); await sleep(30);
     try { await resizeCmp(cmpMax()); } catch (e) { toast(errText(e), 3000); }
     busy(false);
@@ -3550,7 +3707,7 @@ async function setSens(v) {
   rerunDiff();
 }
 /* 이미 맞춘 위치는 그대로 두고, 비교 크기만 바꿔 다시 비교 */
-async function resizeCmp(Lmax) {
+async function resizeCmp(Lmax, noDiff) {
   var c = S.cmp; if (!c || !S.photoCanvas) return;
   var kq = S.photoCanvas.width / c.pCw, qF = c.quadP.map(function (p) { return { x: p.x * kq, y: p.y * kq }; });
   var lw = (Math.hypot(qF[1].x - qF[0].x, qF[1].y - qF[0].y) + Math.hypot(qF[2].x - qF[3].x, qF[2].y - qF[3].y)) / 2;
@@ -3558,12 +3715,13 @@ async function resizeCmp(Lmax) {
   var sIm = await srcToImage(await loadImg(S.sel.photoId));
   var sMax = Math.max(sIm.naturalWidth || sIm.width, sIm.naturalHeight || sIm.height);
   var L = Math.round(clampi(Math.min(Math.max(lw, lh), sMax), 700, Lmax));
-  if (Math.abs(L - Math.max(c.W, c.H)) <= 40) { rerunDiff(); return; }
+  if (Math.abs(L - Math.max(c.W, c.H)) <= 40) { if (!noDiff) rerunDiff(); return; }
   var ref = toCanvas(sIm, L), P = pixels(S.photoCanvas);
   c.ref = ref; c.A = pixels(ref); c.W = ref.width; c.H = ref.height; c.sharp = null;
   c.B = warpQuadData(P, S.photoCanvas.width, S.photoCanvas.height, qF, ref.width, ref.height);
   c.quadP = qF; c.pCw = S.photoCanvas.width;
   c.aligned = dataToCanvas(c.B, ref.width, ref.height);
+  if (noDiff) return;
   rerunDiff(true);
   renderCmpInfo();
 }
@@ -4287,7 +4445,7 @@ function fitView() {
   if (!cv.width) return;
   var top = box.getBoundingClientRect().top + window.scrollY;
   var nav = $('nav').offsetHeight, act = document.querySelector('.actbar').offsetHeight;
-  var below = $('resultSum').offsetHeight + $('cmpMsg').offsetHeight - ($('diffList') ? $('diffList').offsetHeight : 0) + $('ocrBox').offsetHeight + 30;   // 요약·안내·민감도 줄
+  var below = $('resultSum').offsetHeight + $('cmpMsg').offsetHeight - ($('diffList') ? $('diffList').offsetHeight : 0) + $('ocrBox').offsetHeight + $('fineBox').offsetHeight + 30;   // 요약·안내·민감도 줄
   var avail = Math.max(160, window.innerHeight - top - nav - act - below);
   var bw = box.clientWidth, h = bw * cv.height / cv.width;
   if (h > avail) { cv.style.height = avail + 'px'; cv.style.width = (avail * cv.width / cv.height) + 'px'; }
@@ -4524,7 +4682,7 @@ async function saveInspect() {
     inspector: $('inspector').value.trim(), sampleId: S.sel.id,
     final: S.final, reason: reason,
     diffRate: r.ok ? r.rate : '', diffCount: r.ok ? r.count : '', colorDiff: r.ok ? r.colorDiff : '비교 불가',
-    alignMethod: S.cmp.how + ' · 민감도 ' + $('sens').value, resultImage: makeResultImage(), textDiff: ocrSummary()
+    alignMethod: S.cmp.how + ' · 민감도 ' + $('sens').value + (S.cmp.fine ? ' · 글씨 정밀(시험)' : ''), resultImage: makeResultImage(), textDiff: ocrSummary()
   };
   // 기다리지 않고 바로 처음 화면으로 — 저장은 뒤에서 진행
   var key = 'q' + Date.now();
