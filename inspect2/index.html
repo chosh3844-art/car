@@ -2400,7 +2400,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-73';
+var APP_VER = '12.17-74';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5040,6 +5040,12 @@ function adminFail(e) {
   var t = errText(e); toast(t, 3500);
   if (/로그인/.test(t)) { S.token = null; store('pm_adm', ''); S.history = []; show('pg-login', true); }
 }
+/* 위의 종류 단추(전체·주상표·보조상표…)에 맞는 견본인지 : 목록과 찾기가 같이 씀 */
+function admTypeOk(s) {
+  if (S.admType === '미사용') return !s.active;
+  if (S.admType === '사진 없음') return !s.photoId;
+  return !S.admType || S.admType === '전체' || (isProdSample(s) ? prodKind(s) : s.type) === S.admType;
+}
 function renderAdmin() {
   var prod = S.admKind === '제품';
   $('pg-admin').classList.toggle('prod', prod);
@@ -5053,9 +5059,9 @@ function renderAdmin() {
   $('admTabs').innerHTML = subs.map(function (t) {
     return '<button class="' + (S.admType === t ? 'on' : '') + '" onclick="S.admType=\'' + t + '\';renderAdmin()">' + t + '</button>';
   }).join('');
-  // 고른 제품이 삭제·변경되어 없어졌으면 찾기를 풀고 전체 보기
-  if (S.admPick && !S.admSamples.some(function (s) { return isProdSample(s) === prod && s.product === S.admPick; })) { S.admPick = ''; $('admSearch').value = ''; }
-  if (S.admWord && !S.admSamples.some(function (s) { return isProdSample(s) === prod && firstWord(s.product) === S.admWord; })) { S.admWord = ''; $('admSearch').value = ''; }
+  // 고른 제품이 삭제·변경되었거나 지금 고른 종류에 없으면 찾기를 풀고 전체 보기
+  if (S.admPick && !S.admSamples.some(function (s) { return isProdSample(s) === prod && admTypeOk(s) && s.product === S.admPick; })) { S.admPick = ''; $('admSearch').value = ''; }
+  if (S.admWord && !S.admSamples.some(function (s) { return isProdSample(s) === prod && admTypeOk(s) && firstWord(s.product) === S.admWord; })) { S.admWord = ''; $('admSearch').value = ''; }
   var q = $('admSearch').value.trim().toLowerCase();
   $('admClr').style.display = $('admSearch').value ? 'block' : 'none';
   var list = S.admSamples.filter(function (s) {
@@ -5063,9 +5069,7 @@ function renderAdmin() {
     if (S.admPick) { if (s.product !== S.admPick) return false; }   // 목록에서 고른 제품만
     else if (S.admWord) { if (firstWord(s.product) !== S.admWord) return false; }   // 고른 첫 단어의 제품만
     else if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return false;
-    if (S.admType === '미사용') return !s.active;
-    if (S.admType === '사진 없음') return !s.photoId;
-    return S.admType === '전체' || (prod ? prodKind(s) === S.admType : s.type === S.admType);
+    return admTypeOk(s);
   });
   if (prod) list.sort(function (a, b) { return prodKind(a) < prodKind(b) ? -1 : prodKind(a) > prodKind(b) ? 1 : 0; });
   if (!list.length) { $('admList').innerHTML = '<div class="empty">' + (prod ? '등록된 제품이 없습니다.' : '등록된 포장자재가 없습니다.') + '</div>'; return; }
@@ -5103,7 +5107,7 @@ function admSug(on, word) {
   var box = $('admSug'); if (!on) { box.style.display = 'none'; return; }
   var prod = S.admKind === '제품', q = (S.admPick || S.admWord) ? '' : $('admSearch').value.trim().toLowerCase(), cnt = {}, words = {};
   S.admSamples.forEach(function (s) {
-    if (isProdSample(s) !== prod) return;
+    if (isProdSample(s) !== prod || !admTypeOk(s)) return;
     if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return;
     cnt[s.product] = (cnt[s.product] || 0) + 1;
   });
@@ -5118,19 +5122,19 @@ function admSug(on, word) {
   } else {
     h = ws.map(function (w) { return row(w, 'admChooseWord', words[w].length > 1 ? '<span class="badge">제품 ' + words[w].length + '개 ›</span>' : '', w === (S.admWord || (S.admPick && firstWord(S.admPick)))); }).join('');
   }
-  box.innerHTML = names.length ? h : '<div class="e">' + (q ? '맞는 제품이 없습니다.' : '등록된 제품명이 없습니다.') + '</div>';
+  box.innerHTML = names.length ? h : '<div class="e">' + (q ? '맞는 제품이 없습니다.' : (S.admType && S.admType !== '전체' ? '「' + S.admType + '」에 해당하는 제품이 없습니다.' : '등록된 제품명이 없습니다.')) + '</div>';
   box.style.display = 'block'; box.scrollTop = 0;
 }
 function admChooseWord(w) {
   var prod = S.admKind === '제품', ns = {};
-  S.admSamples.forEach(function (s) { if (isProdSample(s) === prod && firstWord(s.product) === w) ns[s.product] = 1; });
+  S.admSamples.forEach(function (s) { if (isProdSample(s) === prod && admTypeOk(s) && firstWord(s.product) === w) ns[s.product] = 1; });
   ns = Object.keys(ns);
   if (ns.length === 1) { admChoose(ns[0]); return; }
-  S.admPick = ''; S.admWord = w; S.admType = '전체'; $('admSearch').value = w; $('admSearch').blur();
+  S.admPick = ''; S.admWord = w; $('admSearch').value = w; $('admSearch').blur();
   renderAdmin(); admSug(true, w);
 }
 function admChoose(n) {
-  S.admWord = ''; S.admPick = n; S.admType = '전체'; $('admSearch').value = n; $('admSearch').blur();
+  S.admWord = ''; S.admPick = n; $('admSearch').value = n; $('admSearch').blur();
   admSug(false); renderAdmin();
 }
 function admBack() { admClear(); admSug(true); }
