@@ -277,8 +277,13 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .bcPane.p2 .t { background:var(--navy); }
   .bcPane .t .s { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .bcPane .t small { font-weight:normal; opacity:.9; }
-  .bcPane .t button { flex:0 0 auto; border:1px solid rgba(255,255,255,.7); background:none; color:#fff; border-radius:99px; font-size:12.5px; font-family:inherit; padding:4px 9px; }
-  .bcPane .t button.on { background:#fff; color:var(--navy); font-weight:bold; }
+  .bcPane .nmRow { flex:0 0 auto; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:5px 8px; background:#e3ebf7; position:relative; }
+  .bcPane.p1 .nmRow { background:#dff1ea; }
+  .bcPane .nmRow::-webkit-scrollbar { display:none; }
+  .bcPane .nmRow b { font-size:15px; color:var(--navy); white-space:nowrap; }
+  .bcPane .nmRow button { flex:0 0 auto; border:1.5px solid var(--navy); background:#fff; color:var(--navy); border-radius:99px; font-size:14px; font-family:inherit; padding:5px 11px; white-space:nowrap; }
+  .bcPane .nmRow button.on { background:var(--navy); color:#fff; font-weight:bold; }
+  .bcPane.p1 .nmRow button { border-color:#0b6e4f; color:#0b6e4f; } .bcPane.p1 .nmRow button.on { background:#0b6e4f; color:#fff; }
   .bcPane .ph { flex:1; min-height:0; position:relative; display:flex; align-items:center; justify-content:center; text-align:center; background:#eef1f5; padding:0; }
   .bcPane .ph img { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:contain; background:#fff; }
   .findBox { position:relative; flex:1; min-width:0; }
@@ -2449,7 +2454,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-88';
+var APP_VER = '12.17-89';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3985,21 +3990,34 @@ function bcPacks(code, p) {
   return out.sort(function (x, y) { return rank(x) - rank(y); });
 }
 function bcPick(k, i) { BCR[k] = i; if (k === 'a') BCR.b = 0; bcCompare(); }
-function bcPane(cls, title, sub, btns, s, none) {
+function bcPane(cls, title, sub, names, s, none) {
   var id = s && s.photoId ? 'bcPh_' + esc(s.id) : '';
-  return '<div class="bcPane ' + cls + '"><div class="t"><span class="s">' + title + (sub ? ' <small>' + sub + '</small>' : '') + '</span>' + btns + '</div>' +
+  return '<div class="bcPane ' + cls + '"><div class="t"><span class="s">' + title + (sub ? ' <small>' + sub + '</small>' : '') + '</span></div>' + (names ? '<div class="nmRow">' + names + '</div>' : '') +
     '<div class="ph"' + (id ? ' id="' + id + '" data-ph="' + esc(s.photoId) + '" onclick="if(this.querySelector(\'img\'))zoom(this.querySelector(\'img\').src)"' : '') + '><span class="hint">' + (id ? '사진 불러오는 중…' : none) + '</span></div></div>';
 }
 function bcCompare() {
   var p = BCR.hit[BCR.a], packs = bcPacks(BCR.code, p), q = packs[BCR.b], u = '';
   try { var x = new URL(String(BCR.raw || '').trim()); if (x.protocol === 'https:' || x.protocol === 'http:') u = x.href; } catch (e) { }
-  var chips = function (list, k, f) { return list.length < 2 ? '' : list.map(function (o, i) { return '<button class="' + (i === BCR[k] ? 'on' : '') + '" onclick="bcPick(\'' + k + '\',' + i + ')">' + esc(f(o)) + '</button>'; }).join(''); };
-  var kindN = {}; packs.forEach(function (o) { kindN[o.s.type] = (kindN[o.s.type] || 0) + 1; }); var seen = {};
+  // 여러 개면 제품명 단추 (종류가 섞이면 종류도, 이름이 똑같으면 품목명·비고·번호로 구별)
+  var chips = function (list, k, kind) {
+    if (list.length < 2) return '';
+    var mix = list.some(function (o) { return kind(o) !== kind(list[0]); }), base = list.map(function (o) { return o.product + (mix ? ' ' + kind(o) : ''); });
+    var lab = base.map(function (t, i) {
+      var dup = []; base.forEach(function (x, j) { if (x === t) dup.push(j); });
+      if (dup.length < 2) return t;
+      var o = list[i], custom = o.name && o.name !== o.product + ' ' + o.type && o.name !== o.product + ' ' + showType(o) && o.name !== o.product + ' 제품 ' + kind(o) ? o.name : '';
+      return custom || t + ' ' + (noteText(o.note) ? '(' + noteText(o.note) + ')' : (dup.indexOf(i) + 1) + '번');
+    });
+    return lab.map(function (t, i) { return '<button class="' + (i === BCR[k] ? 'on' : '') + '" onclick="bcPick(\'' + k + '\',' + i + ')">' + esc(t) + '</button>'; }).join('');
+  };
+  var nth = function (n, k) { return n > 1 ? ' · ' + n + '개 중 ' + (BCR[k] + 1) + '번째' : ''; };
   $('bcResult').innerHTML = '<div class="bcInfo"><div class="g"><div class="pn">✔ ' + esc(p.product) + '</div><div class="bcCode">' + esc(codeNum(BCR.code) || BCR.code) + '</div></div>' +
       (u ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(u) + '" title="' + esc(u) + '">🔗 QR 화면</a>' : '') + '</div>' +
-    bcPane('p1', '제품 등록', esc(regKind(p)), chips(BCR.hit, 'a', function (o) { return regKind(o); }), p, '등록된 사진이 없습니다.') +
-    bcPane('p2', '포장자재', q ? esc(q.s.type) + ' · ' + (q.bc ? '바코드 같음' : '제품명 같음') : '', chips(packs, 'b', function (o) { var t = o.s.type; seen[t] = (seen[t] || 0) + 1; return t + (kindN[t] > 1 ? seen[t] : ''); }), q && q.s,
+    bcPane('p1', '제품 등록', esc(regKind(p)) + nth(BCR.hit.length, 'a'), chips(BCR.hit, 'a', regKind), p, '등록된 사진이 없습니다.') +
+    bcPane('p2', '포장자재', q ? esc(q.s.type) + ' · ' + (q.bc ? '바코드 같음' : '제품명 같음') + nth(packs.length, 'b') : '',
+      q ? chips(packs.map(function (o) { return o.s; }), 'b', function (o) { return o.type; }) || '<b>' + esc(q.s.product) + '</b>' : '', q && q.s,
       q ? '등록된 사진이 없습니다.' : '포장자재 등록에 같은 제품명의<br>' + (regKind(p) === '지박스' ? '지박스' : '주상표·보조상표') + ' 견본이 없습니다.');
+  Array.prototype.forEach.call(document.querySelectorAll('#bcResult .nmRow button.on'), function (b) { b.parentNode.scrollLeft = b.offsetLeft - 24; });   // 고른 단추가 보이게
   Array.prototype.forEach.call(document.querySelectorAll('#bcResult .ph[data-ph]'), function (el) {
     thumbInto(el.id, el.getAttribute('data-ph')).then(function () { if (!el.querySelector('img')) el.innerHTML = '<span class="hint">사진을 불러오지 못했습니다</span>'; });
   });
