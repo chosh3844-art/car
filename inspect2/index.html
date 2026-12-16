@@ -492,7 +492,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <input id="smSupplier" maxlength="50">
       <label class="f">비고</label>
       <input id="smNote" maxlength="150" placeholder="예) 2026년 12월 개정 견본">
-      <label class="f">제품 바코드 <span class="hint">(여러 개는 쉼표로 구분 · 병 바코드, 박스 바코드 등)</span></label>
+      <label class="f">제품 바코드 <span class="hint">(여러 개는 쉼표로 구분 · 병·캔·페트 바코드, 박스 바코드 등)</span></label>
       <div class="row">
         <input id="smBarcode" inputmode="numeric" autocomplete="off" maxlength="120" placeholder="예) 8801234567890">
         <button class="btn sky sm" style="flex:0 0 auto" onclick="openBarcodeCam('form')">📷 스캔</button>
@@ -2317,7 +2317,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-48';
+var APP_VER = '12.16-49';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
