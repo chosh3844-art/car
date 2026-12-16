@@ -392,7 +392,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     </div>
     <div class="queueBox"></div>
     <div id="prodFind" class="findBox">
-      <input id="prodSearch" placeholder="제품명으로 찾기" autocomplete="off" oninput="S.prodWord='';renderProducts();prodSug(!this.value.trim())" onclick="prodSug(true)" onfocus="prodSug(true)">
+      <input id="prodSearch" placeholder="찾기" autocomplete="off" oninput="S.prodPick='';S.prodWord='';renderProducts();prodSug(true)" onclick="prodSug(true)" onfocus="prodSug(true)">
       <button id="prodClr" class="findClr" onclick="prodClear()" >지우기</button>
       <div id="prodSug" class="findSug"></div>
     </div>
@@ -2354,34 +2354,38 @@ function openType(t) {
   store('pm_inspector', nm);
   if (!S.samples.some(function (s) { return s.type === t && !isProdSample(s); })) { toast(t + '에 등록된 한도견본이 없습니다.\n[견본 등록관리]에서 먼저 등록해 주세요.', 4000); return; }
   S.type = t;
-  $('prodSearch').value = ''; S.prodWord = '';
+  $('prodSearch').value = ''; S.prodWord = ''; S.prodPick = '';
   $('prodTitle').textContent = (TYPE_ICON[t] || '') + ' ' + t;
   renderProducts();
   S.history = ['pg-home'];
   show('pg-prod', true);
 }
-/* 제품명으로 찾기 : 누르면 첫 단어 목록 → 고르면 그 단어로 시작하는 제품만 (글자를 직접 넣으면 바로 아래 제품이 줄어듦) */
-function prodWords() {
-  var w = {};
-  S.samples.forEach(function (s) { if (s.type === S.type && !isProdSample(s)) { var k = firstWord(s.product), m = w[k] = w[k] || {}; m[s.product] = 1; } });
-  return w;
+/* 입고검사 찾기 : 견본 등록관리 찾기와 같은 방식 (지금 고른 종류의 제품만) */
+function prodPool() { return S.samples.filter(function (s) { return s.type === S.type && !isProdSample(s); }); }
+function prodSug(on, word) {
+  if (!on) { $('prodSug').style.display = 'none'; return; }
+  sugDraw('prodSug', prodPool(), (S.prodPick || S.prodWord) ? '' : $('prodSearch').value, word, S.prodPick, S.prodWord, ['prodChooseWord', 'prodChoose', 'prodBack'], '등록된 제품명이 없습니다.');
 }
-function prodSug(on) {
-  var box = $('prodSug'); if (!on) { box.style.display = 'none'; return; }
-  if ($('prodSearch').value.trim() && !S.prodWord) { box.style.display = 'none'; return; }   // 글자를 넣어 찾는 중
-  var w = prodWords();
-  box.innerHTML = Object.keys(w).sort(function (a, b) { return a.localeCompare(b, 'ko'); }).map(function (k) {
-    return '<button data-p="' + esc(k) + '"' + (k === S.prodWord ? ' class="on"' : '') + ' onclick="prodChoose(this.getAttribute(\'data-p\'))"><span class="n">' + esc(k) + '</span><span class="badge">제품 ' + Object.keys(w[k]).length + '개</span></button>';
-  }).join('') || '<div class="e">등록된 제품명이 없습니다.</div>';
-  box.style.display = 'block'; box.scrollTop = 0;
+function prodChooseWord(w) {
+  var ns = wordProducts(prodPool(), w);
+  if (ns.length === 1) { prodChoose(ns[0]); return; }
+  S.prodPick = ''; S.prodWord = w; $('prodSearch').value = w; $('prodSearch').blur();
+  renderProducts(); prodSug(true, w);
 }
-function prodChoose(k) { S.prodWord = k; $('prodSearch').value = k; $('prodSearch').blur(); prodSug(false); renderProducts(); }
-function prodClear() { S.prodWord = ''; $('prodSearch').value = ''; prodSug(false); renderProducts(); }
+function prodChoose(n) { S.prodWord = ''; S.prodPick = n; $('prodSearch').value = n; $('prodSearch').blur(); prodSug(false); renderProducts(); }
+function prodBack() { prodClear(); prodSug(true); }
+function prodClear() { S.prodWord = ''; S.prodPick = ''; $('prodSearch').value = ''; prodSug(false); renderProducts(); }
 function renderProducts() {
-  if (S.prodWord && !prodWords()[S.prodWord]) { S.prodWord = ''; $('prodSearch').value = ''; }   // 종류가 바뀌었거나 없어진 첫 단어면 찾기 풀기
-  var q = S.prodWord ? '' : $('prodSearch').value.trim().toLowerCase();
+  var pool = prodPool();
+  // 고른 제품·첫 단어가 지금 종류에 없으면 찾기 풀기
+  if ((S.prodPick && !pool.some(function (s) { return s.product === S.prodPick; })) || (S.prodWord && !wordProducts(pool, S.prodWord).length)) { S.prodPick = S.prodWord = ''; $('prodSearch').value = ''; }
+  var q = $('prodSearch').value.trim().toLowerCase();
   $('prodClr').style.display = $('prodSearch').value ? 'block' : 'none';
-  var items = S.samples.filter(function (s) { return s.type === S.type && !isProdSample(s) && (!S.prodWord || firstWord(s.product) === S.prodWord) && (!q || (s.product + ' ' + s.name).toLowerCase().indexOf(q) >= 0); });
+  var items = pool.filter(function (s) {
+    if (S.prodPick) return s.product === S.prodPick;
+    if (S.prodWord) return firstWord(s.product) === S.prodWord;
+    return !q || sugHit(s, q);
+  });
   $('prodList').innerHTML = items.map(function (s) {
     var d = S.done[s.id];
     var st = d ? '<span class="badge ' + (d.result === '합격' ? 'ok' : 'ng') + '">' + (d.result === '합격' ? '✔ 합격' : '✖ 불합격') + ' ' + esc(d.time) + '</span>' : '';
@@ -2401,7 +2405,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-77';
+var APP_VER = '12.17-78';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5104,32 +5108,35 @@ function renderAdmin() {
 /* 찾기 칸 : 누르면 제품명의 첫 단어 목록 → 첫 단어를 누르면 그 단어로 시작하는 제품명 목록 → 제품명을 누르면 그 제품만 펼쳐 보이기
    (제품이 하나뿐인 첫 단어는 바로 그 제품을 보여 줌, 글자를 넣으면 맞는 것만) */
 function firstWord(n) { return String(n || '').trim().split(/\s+/)[0]; }
-function admSug(on, word) {
-  var box = $('admSug'); if (!on) { box.style.display = 'none'; return; }
-  var prod = S.admKind === '제품', q = (S.admPick || S.admWord) ? '' : $('admSearch').value.trim().toLowerCase(), cnt = {}, words = {};
-  S.admSamples.forEach(function (s) {
-    if (isProdSample(s) !== prod || !admTypeOk(s)) return;
-    if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return;
-    cnt[s.product] = (cnt[s.product] || 0) + 1;
-  });
+function sugHit(s, q) { return (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) >= 0; }
+function wordProducts(pool, w) { var ns = {}; pool.forEach(function (s) { if (firstWord(s.product) === w) ns[s.product] = 1; }); return Object.keys(ns); }
+/* 찾기 목록 그리기 (견본 등록관리·입고검사 공통) : fn = [첫 단어 누름, 제품명 누름, 첫 단어 목록으로] */
+function sugDraw(id, pool, q, word, pick, selWord, fn, none) {
+  var box = $(id), cnt = {}, words = {};
+  q = q.trim().toLowerCase();
+  pool.forEach(function (s) { if (!q || sugHit(s, q)) cnt[s.product] = (cnt[s.product] || 0) + 1; });
   var ko = function (a, b) { return a.localeCompare(b, 'ko'); }, names = Object.keys(cnt).sort(ko);
   names.forEach(function (n) { var w = firstWord(n); (words[w] = words[w] || []).push(n); });
   var ws = Object.keys(words).sort(ko);
   if (!word && q && ws.length === 1) word = ws[0];   // 넣은 글자에 맞는 첫 단어가 하나면 바로 제품명 목록
-  var row = function (v, fn, badge, on) { return '<button data-p="' + esc(v) + '"' + (on ? ' class="on"' : '') + ' onclick="' + fn + '(this.getAttribute(\'data-p\'))"><span class="n">' + esc(v) + '</span>' + badge + '</button>'; };
+  var row = function (v, f, badge, on) { return '<button data-p="' + esc(v) + '"' + (on ? ' class="on"' : '') + ' onclick="' + f + '(this.getAttribute(\'data-p\'))"><span class="n">' + esc(v) + '</span>' + badge + '</button>'; };
   var h = '';
   if (word) {
-    h = '<button class="bk" onclick="admBack()">‹ 첫 단어 목록으로</button>' + (words[word] || []).map(function (n) { return row(n, 'admChoose', '<span class="badge">' + cnt[n] + '</span>', n === S.admPick); }).join('');
+    h = '<button class="bk" onclick="' + fn[2] + '()">‹ 첫 단어 목록으로</button>' + (words[word] || []).map(function (n) { return row(n, fn[1], '<span class="badge">' + cnt[n] + '</span>', n === pick); }).join('');
   } else {
-    h = ws.map(function (w) { return row(w, 'admChooseWord', words[w].length > 1 ? '<span class="badge">제품 ' + words[w].length + '개 ›</span>' : '', w === (S.admWord || (S.admPick && firstWord(S.admPick)))); }).join('');
+    h = ws.map(function (w) { return row(w, fn[0], words[w].length > 1 ? '<span class="badge">제품 ' + words[w].length + '개 ›</span>' : '', w === (selWord || (pick && firstWord(pick)))); }).join('');
   }
-  box.innerHTML = names.length ? h : '<div class="e">' + (q ? '맞는 제품이 없습니다.' : (S.admType && S.admType !== '전체' ? '「' + S.admType + '」에 해당하는 제품이 없습니다.' : '등록된 제품명이 없습니다.')) + '</div>';
+  box.innerHTML = names.length ? h : '<div class="e">' + (q ? '맞는 제품이 없습니다.' : none) + '</div>';
   box.style.display = 'block'; box.scrollTop = 0;
 }
+function admPool() { var prod = S.admKind === '제품'; return S.admSamples.filter(function (s) { return isProdSample(s) === prod && admTypeOk(s); }); }
+function admSug(on, word) {
+  if (!on) { $('admSug').style.display = 'none'; return; }
+  sugDraw('admSug', admPool(), (S.admPick || S.admWord) ? '' : $('admSearch').value, word, S.admPick, S.admWord, ['admChooseWord', 'admChoose', 'admBack'],
+    S.admType && S.admType !== '전체' ? '「' + S.admType + '」에 해당하는 제품이 없습니다.' : '등록된 제품명이 없습니다.');
+}
 function admChooseWord(w) {
-  var prod = S.admKind === '제품', ns = {};
-  S.admSamples.forEach(function (s) { if (isProdSample(s) === prod && admTypeOk(s) && firstWord(s.product) === w) ns[s.product] = 1; });
-  ns = Object.keys(ns);
+  var ns = wordProducts(admPool(), w);
   if (ns.length === 1) { admChoose(ns[0]); return; }
   S.admPick = ''; S.admWord = w; $('admSearch').value = w; $('admSearch').blur();
   renderAdmin(); admSug(true, w);
