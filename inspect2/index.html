@@ -2381,7 +2381,8 @@ function prodChooseWord(w) {
   S.prodPick = ''; S.prodWord = w; $('prodSearch').value = w; $('prodSearch').blur();
   renderProducts(); prodSug(true, w);
 }
-function prodChoose(n) { S.prodWord = ''; S.prodPick = n; $('prodSearch').value = n; $('prodSearch').blur(); prodSug(false); renderProducts(); }
+function prodChoose(n, ids) { S.prodWord = ''; S.prodPick = n; S.prodIds = ids || null;   // ids : 바코드로 찾은 견본만
+  $('prodSearch').value = n; $('prodSearch').blur(); prodSug(false); renderProducts(); }
 function prodBack() { prodClear(); prodSug(true); }
 function prodClear() { S.prodWord = ''; S.prodPick = ''; $('prodSearch').value = ''; prodSug(false); renderProducts(); }
 function renderProducts() {
@@ -2392,7 +2393,7 @@ function renderProducts() {
   $('prodBc').classList.toggle('on', BC_TYPES.indexOf(S.type) >= 0);
   $('prodClr').style.display = $('prodSearch').value ? 'block' : 'none';
   var items = pool.filter(function (s) {
-    if (S.prodPick) return s.product === S.prodPick;
+    if (S.prodPick) return s.product === S.prodPick && (!S.prodIds || S.prodIds.indexOf(s.id) >= 0);
     if (S.prodWord) return firstWord(s.product) === S.prodWord;
     return !q || sugHit(s, q);
   });
@@ -2415,7 +2416,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-80';
+var APP_VER = '12.17-81';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5081,7 +5082,7 @@ function renderAdmin() {
   var subs = prod ? ['전체', '지박스', '상표', '미사용', '사진 없음'] : ['전체'].concat(TYPES).concat(['미사용', '사진 없음']);
   if (subs.indexOf(S.admType) < 0) S.admType = '전체';
   $('admTabs').innerHTML = subs.map(function (t) {
-    return '<button class="' + (S.admType === t ? 'on' : '') + '" onclick="S.admType=\'' + t + '\';renderAdmin()">' + t + '</button>';
+    return '<button class="' + (S.admType === t ? 'on' : '') + '" onclick="S.admType=\'' + t + '\';if(S.admIds){S.admIds=null;admClear()}else renderAdmin()">' + t + '</button>';
   }).join('');
   // 고른 제품이 삭제·변경되었거나 지금 고른 종류에 없으면 찾기를 풀고 전체 보기
   if (S.admPick && !S.admSamples.some(function (s) { return isProdSample(s) === prod && admTypeOk(s) && s.product === S.admPick; })) { S.admPick = ''; $('admSearch').value = ''; }
@@ -5091,7 +5092,7 @@ function renderAdmin() {
   $('admClr').style.display = $('admSearch').value ? 'block' : 'none';
   var list = S.admSamples.filter(function (s) {
     if (isProdSample(s) !== prod) return false;
-    if (S.admPick) { if (s.product !== S.admPick) return false; }   // 목록에서 고른 제품만
+    if (S.admPick) { if (s.product !== S.admPick || (S.admIds && S.admIds.indexOf(s.id) < 0)) return false; }   // 목록에서 고른 제품만
     else if (S.admWord) { if (firstWord(s.product) !== S.admWord) return false; }   // 고른 첫 단어의 제품만
     else if (q && (s.product + ' ' + s.name + ' ' + codesOf(s).join(' ')).toLowerCase().indexOf(q) < 0) return false;
     return admTypeOk(s);
@@ -5128,34 +5129,29 @@ function renderAdmin() {
 /* 찾기 칸 : 누르면 제품명의 첫 단어 목록 → 첫 단어를 누르면 그 단어로 시작하는 제품명 목록 → 제품명을 누르면 그 제품만 펼쳐 보이기
    (제품이 하나뿐인 첫 단어는 바로 그 제품을 보여 줌, 글자를 넣으면 맞는 것만) */
 function firstWord(n) { return String(n || '').trim().split(/\s+/)[0]; }
-/* 바코드로 찾기 : 보조상표·지박스에서만. 찍은 바코드의 제품을 지금 종류 안에서 찾아 그 제품만 보이기 */
+/* 바코드로 찾기 : 보조상표·지박스에서만.
+   지금 종류의 견본에 등록된 바코드와 번호가 똑같을 때만 그 견본을 보이고, 다르면 「등록 안 된 바코드」
+   (같은 제품의 다른 종류 견본, 박스·낱개 관련 바코드로는 찾지 않음) */
 var BC_TYPES = ['보조상표', '지박스'];
 async function codeFind(code, adm) {
-  var type = adm ? S.admType : S.type, box = $(adm ? 'admSearch' : 'prodSearch');
-  var uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
-  var names = [], other = [];
-  var look = function () {
-    var r = findByCode(code), pool = adm ? admPool() : prodPool();
-    var inPool = function (list) { return uniq(pool.filter(function (s) { return list.some(function (x) { return x.id === s.id; }); }).map(function (s) { return s.product; })); };
-    names = inPool(r.exact); if (!names.length) names = inPool(r.rel);
-    other = uniq((r.exact.length ? r.exact : r.rel).map(function (s) { return s.product; }).concat(r.local || []));
-    // 바코드가 같은 제품의 다른 견본(주상표 등)에 등록된 경우 → 그 제품의 지금 종류 견본
-    if (!names.length) names = uniq(pool.map(function (s) { return s.product; })).filter(function (n) { return other.indexOf(n) >= 0; });
-  };
-  look();
-  if (!names.length && !adm) {   // 방금 다른 휴대폰에서 등록했을 수 있으니 새 목록을 받아 한 번 더
+  var type = adm ? S.admType : S.type;
+  // 비교할 번호 : 읽은 값 그대로 + QR 속 상품 번호 (앞자리 0만 다른 것은 같은 번호)
+  var keys = function (c) { return codeKeys(c).filter(function (k) { return k.charAt(0) !== 'G'; }).map(function (k) { return /^\d+$/.test(k) ? k.replace(/^0+/, '') : k; }); };
+  var mine = keys(code), same = function (c) { return keys(c).some(function (k) { return mine.indexOf(k) >= 0; }); };
+  var look = function () { return (adm ? admPool() : prodPool()).filter(function (s) { return sampleMeta(s).c.some(same); }); };
+  var hit = look();
+  if (!hit.length && !adm) {   // 방금 다른 휴대폰에서 등록했을 수 있으니 새 목록을 받아 한 번 더
     busy(true, '바코드 확인 중…'); try { await refreshSamples(); } finally { busy(false); }
-    look();
+    hit = look();
   }
   if (adm) admClear(); else prodClear();   // 앞에서 찾은 제품이 남아 잘못 고르지 않게
-  if (names.length === 1) { (adm ? admChoose : prodChoose)(names[0]); toast('✔ 바코드 확인: ' + names[0], 2600); return; }
-  if (names.length > 1) {   // 같은 바코드가 여러 제품에 등록됨 → 고르게
-    var c = codeNum(code) || code;
-    box.value = c; if (adm) renderAdmin(); else renderProducts();
-    toast('같은 바코드가 제품 ' + names.length + '개에 등록되어 있습니다.\n' + names.join(', '), 5000); return;
-  }
-  toast(other.length ? '이 바코드는 「' + other.join(', ') + '」입니다.\n' + type + '로 등록된 견본이 없습니다.'
-    : '등록되지 않은 바코드입니다.\n' + (codeNum(code) || code), 5000);
+  if (!hit.length) { toast('⚠ 등록 안 된 바코드입니다.\n' + (codeNum(code) || code) + '\n(' + type + '에 이 바코드로 등록된 견본이 없습니다)', 5000); return; }
+  var names = hit.map(function (s) { return s.product; }).filter(function (n, i, a) { return a.indexOf(n) === i; });
+  if (names.length === 1) { (adm ? admChoose : prodChoose)(names[0], hit.map(function (s) { return s.id; })); toast('✔ 바코드 확인: ' + names[0], 2600); return; }
+  // 같은 바코드가 여러 제품에 등록됨 → 그 제품들만 보이고 고르게
+  $(adm ? 'admSearch' : 'prodSearch').value = sampleMeta(hit[0]).c.filter(same)[0];
+  if (adm) renderAdmin(); else renderProducts();
+  toast('같은 바코드가 제품 ' + names.length + '개에 등록되어 있습니다.\n' + names.join(', '), 5000);
 }
 function sugHit(s, q) { return (s.product + ' ' + s.name + ' ' + sampleMeta(s).c.join(' ')).toLowerCase().indexOf(q) >= 0; }
 function wordProducts(pool, w) { var ns = {}; pool.forEach(function (s) { if (firstWord(s.product) === w) ns[s.product] = 1; }); return Object.keys(ns); }
@@ -5190,12 +5186,12 @@ function admChooseWord(w) {
   S.admPick = ''; S.admWord = w; $('admSearch').value = w; $('admSearch').blur();
   renderAdmin(); admSug(true, w);
 }
-function admChoose(n) {
-  S.admWord = ''; S.admPick = n; $('admSearch').value = n; $('admSearch').blur();
+function admChoose(n, ids) {
+  S.admWord = ''; S.admPick = n; S.admIds = ids || null; $('admSearch').value = n; $('admSearch').blur();
   admSug(false); renderAdmin();
 }
 function admBack() { admClear(); admSug(true); }
-function admClear() { S.admPick = ''; S.admWord = ''; $('admSearch').value = ''; admSug(false); renderAdmin(); }
+function admClear() { S.admIds = null; S.admPick = ''; S.admWord = ''; $('admSearch').value = ''; admSug(false); renderAdmin(); }
 document.addEventListener('click', function (e) {
   if (!document.contains(e.target)) return;   // 목록이 다음 단계로 바뀌며 사라진 단추
   if (!e.target.closest || !e.target.closest('#admFind')) admSug(false);
