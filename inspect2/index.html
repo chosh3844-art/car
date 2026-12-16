@@ -378,7 +378,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   <section class="page" id="pg-barcode">
     <div class="card">
       <h2 style="font-size:18px"><span class="bcico" style="color:var(--navy)"></span> 바코드로 확인</h2>
-      <div class="hint" style="margin:-4px 0 4px">지박스·상표(병·캔)의 바코드·QR을 비추면 <b>어떤 제품인지</b> 사진과 함께 알려 줍니다.</div>
+      <div class="hint" style="margin:-4px 0 4px">지박스·상표(병·캔·페트)의 바코드·QR을 비추면 <b>어떤 제품인지</b> 사진과 함께 알려 줍니다.</div>
       <button class="btn sky" style="font-size:18px;padding:16px" onclick="openBarcodeCam('find')">📷 바코드 스캔</button>
       <div class="row" style="margin-top:10px">
         <input id="bcInput" inputmode="numeric" autocomplete="off" maxlength="48" placeholder="바코드 숫자 직접 입력" onkeydown="if(event.key==='Enter')bcManual()">
@@ -2317,7 +2317,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-47';
+var APP_VER = '12.16-48';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
