@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#1f3864">
 <meta name="robots" content="noindex, nofollow">
 <title>포장자재 입고검사 앱 설치</title>
-<meta name="description" content="누르면 휴대폰 앱스 화면에 설치됩니다. (하이트진로 청주공장)">
+<meta name="description" content="포장재 입고검사와 제품확인 검사를 하는 앱입니다. (하이트진로 청주공장)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="포장자재 입고검사 앱 설치">
-<meta property="og:description" content="누르면 휴대폰 앱스 화면에 설치됩니다. (하이트진로 청주공장)">
+<meta property="og:description" content="포장재 입고검사와 제품확인 검사를 하는 앱입니다. (하이트진로 청주공장)">
 <meta property="og:url" content="https://chosh3844-art.github.io/car/inspect2/install.html">
 <meta property="og:image" content="https://chosh3844-art.github.io/car/inspect2/icon-512.png?v=5">
 <meta name="apple-mobile-web-app-title" content="입고검사">
@@ -49,9 +49,15 @@
 <main>
   <!-- 안드로이드(갤럭시) -->
   <section class="card" id="and">
-    <a class="btn" id="go" href="https://chosh3844-art.github.io/car/inspect2/install.html">앱스에 설치하기</a>
+    <a class="btn" id="go" href="https://raw.githubusercontent.com/chosh3844-art/car/main/inspect2/app/inspect.apk">앱 설치하기</a>
     <div id="state"></div>
-    <p class="note" id="goNote">버튼을 누르고 <b>[설치]</b>를 한 번 더 누르면 휴대폰 <b>앱스</b> 화면에 들어갑니다.</p>
+    <h2 style="margin-top:18px">설치 순서</h2>
+    <ol>
+      <li>위 버튼을 누르면 설치 파일(inspect.apk)을 받습니다.</li>
+      <li>다 받으면 <b>[열기]</b>를 누릅니다.</li>
+      <li><b>[설치]</b>를 누르면 <b>앱스</b> 화면에 들어갑니다.</li>
+    </ol>
+    <p class="note">‘출처를 알 수 없는 앱’ 안내가 나오거나 설치가 막히면, 이 주소를 보내 준 담당자에게 먼저 물어보세요.</p>
   </section>
 
   <!-- 아이폰 -->
@@ -72,56 +78,21 @@
     <p class="note" style="margin:0">휴대폰에 설치하는 앱입니다. 받은 주소를 휴대폰에서 열면 설치할 수 있습니다.</p>
   </section>
 
-  <details class="card" id="apk">
-    <summary>모서리를 더 빨리 잡는 설치 파일 (갤럭시 전용)</summary>
-    <div>
-      <p class="note" style="margin:0 0 12px">갤럭시 카메라처럼 모서리를 자동으로 맞춰 찍습니다. 위 설치와 <b>둘 중 하나만</b> 설치하세요.</p>
-      <a class="btn line" href="https://raw.githubusercontent.com/chosh3844-art/car/main/inspect2/app/inspect.apk">설치 파일 받기</a>
-      <p class="note">받은 파일을 열면 ‘출처를 알 수 없는 앱’ 안내가 나올 수 있습니다. 회사에서 설치를 막아 둔 휴대폰이면 위의 [앱스에 설치하기]를 쓰세요.</p>
-    </div>
-  </details>
 </main>
 <script>
 (function () {
   var URL_ = 'https://chosh3844-art.github.io/car/inspect2/install.html', ua = navigator.userAgent || '', $ = function (i) { return document.getElementById(i); };
-  var hosted = location.protocol === 'https:' && location.href.indexOf(URL_.replace(/install\.html$/, '')) === 0;
+  var hosted = location.protocol === 'https:';
   var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), and = /Android/i.test(ua);
-  var kakao = /KAKAOTALK/i.test(ua);
-  var inapp = kakao || /NAVER|Line\/|Instagram|FBAN|FBAV|DaumApps|; wv\)/i.test(ua);
-  var chrome = and && /Chrome\//.test(ua) && !inapp && !/SamsungBrowser|Whale|EdgA|OPR\//.test(ua);
-  var ev = null, done = false;
-  function state(c, t) { $('state').innerHTML = t ? '<div class="' + c + '">' + t + '</div>' : ''; }
-  function outUrl() {   // 카카오톡·다른 앱 안에서는 크롬으로 열기
-    if (kakao) return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(URL_);
-    if (and) return 'intent://' + URL_.replace('https://', '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(URL_) + ';end';
-    return URL_;
-  }
+  var kakao = /KAKAOTALK/i.test(ua), out = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(URL_);
   $('and').hidden = !and; $('ios').hidden = !ios; $('pc').hidden = and || ios;
-  $('apk').hidden = !and;
-
-  if (hosted && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; if (!done) state('', ''); });
-  window.addEventListener('appinstalled', function () {
-    done = true; ev = null; $('go').hidden = true; $('goNote').hidden = true;
-    state('ok', '설치했습니다. 앱스 화면에서 「포장자재 입고검사」를 누르세요. 나타나기까지 잠시 걸릴 수 있습니다.');
-  });
-  function manual() {
-    state('warn', '설치 창이 뜨지 않으면 <b>오른쪽 위 ⋮</b> → <b>[홈 화면에 추가]</b> 또는 <b>[앱 설치]</b>를 누르세요.<br>이미 설치했다면 앱스 화면에서 「포장자재 입고검사」를 찾아보세요.');
-  }
-  if (and && (!hosted || !chrome)) { $('go').href = hosted || kakao ? outUrl() : URL_; $('goNote').innerHTML = '버튼을 누르면 <b>크롬</b>으로 설치 화면이 열립니다. 거기서 한 번 더 누르세요.'; if (!hosted && !inapp) $('go').href = outUrl(); }
+  // 기능이 적은 간단 설치(크롬의 앱 설치) 안내가 뜨지 않게 함
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });
   $('go').addEventListener('click', function (e) {
-    if (!hosted || !chrome) return;   // 크롬의 설치 화면으로 이동
-    e.preventDefault();
-    if (ev) { var p = ev; ev = null; p.prompt(); p.userChoice.then(function (r) { if (r.outcome === 'accepted') state('ok', '설치하고 있습니다. 잠시만 기다려 주세요.'); else manual(); }); return; }
-    // 설치 준비가 아직이면 잠깐 기다렸다가 안내
-    var b = $('go'), n = 0; state('', ''); b.textContent = '설치 준비 중…';
-    var t = setInterval(function () {
-      if (ev || ++n > 12) { clearInterval(t); b.textContent = '앱스에 설치하기'; if (ev) state('ok', '준비되었습니다. 버튼을 한 번 더 눌러 주세요.'); else manual(); }
-    }, 250);
+    if (kakao) { e.preventDefault(); location.href = out; return; }   // 카카오톡 안에서는 파일을 받을 수 없어 인터넷 창으로 엶
+    $('state').innerHTML = '<div class="ok">설치 파일을 받고 있습니다. 화면 위쪽 알림을 내려 받은 파일을 누르세요.</div>';
   });
-  // 카카오톡 안에서 열면 휴대폰 브라우저로 바로 넘김
-  if (kakao && hosted) window.addEventListener('load', function () { setTimeout(function () { try { location.href = outUrl(); } catch (e) { } }, 300); });
-
+  if (kakao && hosted) window.addEventListener('load', function () { setTimeout(function () { try { location.href = out; } catch (e) { } }, 300); });
 })();
 </script>
 </body>

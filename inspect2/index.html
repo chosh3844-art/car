@@ -2271,6 +2271,8 @@ function tryReload() {
 async function init() {
   $('appVer').textContent = APP_VER + (NATIVE ? ' · 휴대폰 앱 ' + (function () { try { return InspectNative.version(); } catch (e) { return ''; } })() : '');
   if (/Android/i.test(navigator.userAgent) && !NATIVE) $('apkBox').style.display = 'block';
+  // 간단 설치판으로 열었으면 원래 앱(모서리 자동 촬영·구글 바코드 스캔)을 안내
+  if (/Android/i.test(navigator.userAgent) && !NATIVE && isStandalone()) msg('mainMsg', 'warn', '<b>간단 설치판으로 열려 있습니다.</b><br>모서리 자동 촬영과 빠른 바코드 스캔은 원래 앱에서만 됩니다. 원래 앱을 설치한 뒤 이 간단 설치판은 지워 주세요.<a class="btn" style="text-align:center;text-decoration:none;margin-top:10px" href="'+$('apkBox').href+'">원래 앱 설치하기</a>');
   if (IOS && !isStandalone() && store('pm_ios_hide') !== '1' && !inAppName()) $('iosBox').style.display = 'block';
   verWatch();
   CAM.auto = store('pm_auto') !== '0';
@@ -2365,7 +2367,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-64';
+var APP_VER = '12.16-65';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -4660,7 +4662,7 @@ function showInstallQr() {
   $('modalIn').innerHTML = '<h2 style="margin:0 0 4px;color:var(--navy);text-align:center">앱 설치 QR코드</h2>' +
     '<div class="hint" style="text-align:center">설치할 휴대폰의 카메라로 비춰 주세요.</div>' +
     '<img id="iqQr" alt="앱 설치 QR코드" src="' + INSTALL_QR + '">' +
-    '<div style="font-size:15px;line-height:1.6;margin-bottom:10px"><b>갤럭시</b> : 열린 화면에서 [앱스에 설치하기]<br><b>아이폰</b> : 열린 화면의 안내대로 홈 화면에 추가</div>' +
+    '<div style="font-size:15px;line-height:1.6;margin-bottom:10px"><b>갤럭시</b> : 열린 화면에서 [앱 설치하기]<br><b>아이폰</b> : 열린 화면의 안내대로 홈 화면에 추가</div>' +
     '<button class="btn sky" onclick="copyInstall()">설치 주소 복사</button>' +
     '<button class="btn line" onclick="closeModal()">닫기</button>';
   $('modal').style.display = 'block'; $('modal').scrollTop = 0; navPush();
