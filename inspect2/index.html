@@ -183,10 +183,13 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .result-sum { margin:6px 0; gap:6px; }
   .result-sum div { padding:6px 2px; font-size:11px; }
   .result-sum b { font-size:18px; }
-  #diffList { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:6px 0; }
-  #diffList button { display:flex; align-items:center; gap:5px; min-width:0; min-height:42px; padding:4px 5px; border:1px solid #f1b5b5; border-radius:10px; background:#fff; color:#333; font-family:inherit; font-size:12.5px; letter-spacing:-.4px; white-space:nowrap; }
+  #diffList { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:6px 0; }
+  #diffList button { display:flex; align-items:center; gap:4px; min-width:0; padding:5px; border:1px solid #f1b5b5; border-radius:10px; background:#fff; color:#333; font-family:inherit; }
   #diffList button:active { background:#fdeaea; }
-  #diffList b { flex:0 0 auto; min-width:20px; padding:2px 3px; border-radius:6px; background:#ff1744; color:#fff; text-align:center; }
+  #diffList b { flex:0 0 auto; min-width:20px; padding:2px 3px; border-radius:6px; background:#ff1744; color:#fff; font-size:13px; text-align:center; }
+  #diffList span { flex:1; min-width:0; font-size:11px; line-height:1.3; color:var(--gray); text-align:center; }
+  #diffList canvas { width:100%; display:block; border-radius:5px; border:1.5px solid #2b8fd6; background:#eee; }
+  #diffList span + span canvas { border-color:#d32f2f; }
   #cmpMsg .msg { margin-top:4px; padding:7px 10px; font-size:13px; }
   #ocrBox .msg { margin-top:4px; padding:7px 10px; font-size:13px; display:flex; align-items:center; gap:8px; }
   #ocrBox .msg span { flex:1; }
@@ -423,15 +426,15 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
     <div class="cmpTop" id="cmpInfo"></div>
     <div class="viewtabs" id="viewTabs"></div>
     <div class="viewbox" id="viewBox"><canvas id="viewCv"></canvas><div class="lbl" id="viewLbl"></div></div>
+    <div id="ocrBox"></div>
     <div class="result-sum" id="resultSum"></div>
     <div id="cmpMsg"></div>
-    <div id="ocrBox"></div>
     <select id="sens" style="display:none"><option>10%</option><option>30%</option><option>50%</option><option selected>70%</option><option>90%</option></select>
     <div class="actbar">
       <input id="inReason" maxlength="500" placeholder="불합격 사유 (예: 도수 표기 다름)">
       <div class="actrow">
         <button class="retake" onclick="retake()">다시<br>촬영</button>
-        <div class="judge"><button class="pass" id="jPass" onclick="setFinal('합격')">합격</button><button class="fail" id="jFail" onclick="setFinal('불합격')">불합격</button></div>
+        <div class="judge"><button class="pass" id="jPass" onclick="tapPass()">합격</button><button class="fail" id="jFail" onclick="setFinal('불합격')">불합격</button></div>
         <button class="btn" id="saveBtn" onclick="saveInspect()">저장</button>
       </div>
     </div>
@@ -2349,7 +2352,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-60';
+var APP_VER = '12.16-61';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3286,7 +3289,7 @@ function rerunDiff(noDraw) {
       '<div><b class="' + (r.count ? 'ng' : 'ok') + '">' + r.rate + '%</b>차이 면적</div>' +
       sensCell();
     if (r.rate >= 12) m = '<div class="msg warn">차이가 너무 넓게 나왔습니다. 위치가 잘못 맞춰졌거나 다른 자재일 수 있습니다. [번갈아 보기]로 확인하고, 이상하면 [✋ 모서리 직접 맞추기]를 눌러 주세요.</div>';
-    else if (r.count) m = '<div class="msg ng">빨간 네모 <b>' + r.count + '곳</b>이 견본과 다릅니다. 아래 번호를 누르면 견본과 나란히 크게 보입니다.</div>';
+    else if (r.count) m = '<div class="msg ng">빨간 네모 <b>' + r.count + '곳</b>이 견본과 다릅니다. 아래 사진을 누르면 나란히 크게 보입니다.</div>';
     else m = '<div class="msg ok">✔ 한도견본과 다른 곳을 찾지 못했습니다.</div>';
     var sh = c.sharp || (c.sharp = sharpness(c.B, c.W, c.H) / Math.max(1e-6, sharpness(c.A, c.W, c.H)));
     if (sh < 0.4) m = '<div class="msg warn">⚠ 사진이 <b>흐립니다</b>(선명도 ' + Math.round(sh * 100) + '%) — 초점을 맞춰 📷 다시 찍어 주세요.</div>' + m;
@@ -3301,7 +3304,7 @@ function rerunDiff(noDraw) {
         var cx = (b.x + b.w / 2) / c.W, cy = (b.y + b.h / 2) / c.H;
         return ((cy < 0.33 ? '위' : cy > 0.67 ? '아래' : '가운데') + ' ' + (cx < 0.33 ? '왼쪽' : cx > 0.67 ? '오른쪽' : '가운데')).replace('가운데 가운데', '한가운데');
       };
-      m += '<div id="diffList">' + r.boxes.map(function (b, k) { return '<button onclick="zoomDiff(' + k + ')"><b>' + (k + 1) + '</b>' + pos(b) + '</button>'; }).join('') + '</div>';
+      m += '<div id="diffList">' + r.boxes.map(function (b, k) { return '<button onclick="zoomDiff(' + k + ')" aria-label="' + (k + 1) + '번 ' + pos(b) + '"><b>' + (k + 1) + '</b><span><canvas></canvas>견본</span><span><canvas></canvas>입고품</span></button>'; }).join('') + '</div>';
     }
 
   }
@@ -3316,6 +3319,7 @@ function rerunDiff(noDraw) {
   if (r.ok && c.excl && c.excl.length) m += '<div class="hint" style="margin:-2px 0 4px">🚫 검사 제외 구역 ' + c.excl.length + '곳(날짜·LOT 등)은 비교하지 않았습니다.</div>';
   $('resultSum').innerHTML = sum;
   $('cmpMsg').innerHTML = m;
+  drawThumbs();
   if (!noDraw) drawView(); else setTimeout(fitView, 0);
 }
 function renderDiffCanvas() {
@@ -3378,6 +3382,20 @@ function readOrder(list, H) {
     if (l && cy(b) - l.y <= H * 0.12) l.v.push(b); else rows.push({ y: cy(b), v: [b] });
   });
   return rows.reduce(function (o, l) { return o.concat(l.v.sort(function (a, b) { return a.x + a.w / 2 - b.x - b.w / 2; })); }, []);
+}
+/* 번호 버튼 안의 작은 사진 : 다른 곳만 잘라서 견본·입고품 나란히 */
+function drawThumbs() {
+  var c = S.cmp, el = $('diffList'); if (!el || !c || !c.res || !c.res.ok) return;
+  var TW = 150, TH = 100;
+  c.res.boxes.forEach(function (b, k) {
+    var cv = el.children[k].querySelectorAll('canvas'), m = Math.max(c.W, c.H);
+    var h = Math.max(b.h * 1.3, b.w * 1.3 * TH / TW, m * 0.035), w = h * TW / TH, z = TW / w;
+    var x = b.x + b.w / 2 - w / 2, y = b.y + b.h / 2 - h / 2;
+    [c.ref, c.aligned].forEach(function (im, n) {
+      cv[n].width = TW; cv[n].height = TH;
+      cv[n].getContext('2d').drawImage(im, -x * z, -y * z, c.W * z, c.H * z);
+    });
+  });
 }
 /* 차이 한 곳을 한도견본·입고품 나란히 크게 보기 */
 function diffPair(k) {
@@ -3464,6 +3482,20 @@ function makeResultImage() {
   g.drawImage(renderDiffCanvas(), pad * 2 + w, top, w, h);
   return out.toDataURL('image/jpeg', 0.85);
 }
+/* 다른 곳이 있는데 합격으로 하려 하면 한 번 더 확인 (같은 사진에서 이미 확인한 내용은 다시 묻지 않음) */
+async function passSure() {
+  var c = S.cmp; if (!c || !c.res) return true;
+  var nI = c.res.ok ? c.res.count : 0, d = c.text && c.text.state === 'done' ? c.text.diff : null, nT = d ? d.chars : 0;
+  if (nI <= (c.okImg || 0) && nT <= (c.okTxt || 0)) return true;
+  var t = [];
+  if (nI) t.push('그림에서 다른 곳 <b style="color:#c62828">' + nI + '곳</b>');
+  if (nT) t.push('다른 글자 <b style="color:#c62828">' + nT + '자</b>');
+  var go = await askDlg('그래도 합격입니까?', t.join('<br>') + '<br><br>실물을 확인하셨으면 [합격]을 눌러 주세요.', '합격', '다시 확인');
+  if (!go || S.cmp !== c) return false;
+  c.okImg = Math.max(nI, c.okImg || 0); c.okTxt = Math.max(nT, c.okTxt || 0);
+  return true;
+}
+async function tapPass() { if (await passSure()) setFinal('합격'); }
 function setFinal(v) {
   S.final = v;
   if (v === '불합격' && !$('inReason').value.trim() && S.cmp && S.cmp.text && S.cmp.text.diff && S.cmp.text.diff.changes.length) {
@@ -4453,6 +4485,8 @@ async function saveInspect() {
   if (!S.final) { toast('최종 판정(합격/불합격)을 눌러 주세요.'); return; }
   var reason = S.final === '불합격' ? $('inReason').value.trim() : '';   // 불합격을 눌렀다가 합격으로 바꾸면 사유는 저장하지 않음
   if (S.final === '불합격' && !reason) { toast('불합격 사유를 적어 주세요.'); $('inReason').focus(); return; }
+  // 합격을 누른 뒤에 글자 비교가 끝났거나 민감도를 올려 다른 곳이 새로 나온 경우
+  if (S.final === '합격' && !(await passSure())) { setFinal(''); return; }
   var r = S.cmp.res;
   var d = {
     inspector: $('inspector').value.trim(), sampleId: S.sel.id,
