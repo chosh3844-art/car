@@ -506,11 +506,11 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   <!-- ===== 한도견본 등록·수정 ===== -->
   <section class="page" id="pg-sample">
     <div class="card">
-      <h2 id="smTitle">새 한도견본 등록</h2>
+      <h2 id="smTitle">새 포장재 등록</h2>
       <label class="f" style="margin-top:0">제품명</label>
       <input id="smProduct" list="prodNames" maxlength="80" placeholder="예) 참이슬 후레쉬 360ml">
       <datalist id="prodNames"></datalist>
-      <label class="f" id="smTypeLbl">포장자재 종류</label>
+      <label class="f" id="smTypeLbl">포장재 종류</label>
       <select id="smType"><option value="">선택하세요</option><option>주상표</option><option>보조상표</option><option>지박스</option><option>왕관</option><option>기타</option></select>
       <label class="f">품목명 <span class="hint">(비우면 「제품명 + 구분」으로 저장)</span></label>
       <input id="smName" maxlength="80" placeholder="예) 참이슬 후레쉬 360ml 주상표 (2026 개정)">
@@ -526,7 +526,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <div class="chkline"><input type="checkbox" id="smActive" checked><label for="smActive" id="smActiveLbl">사용 중 (해제하면 검사 목록에서 숨김)</label></div>
     </div>
     <div class="card">
-      <h2 id="smPhTitle">한도견본 사진</h2>
+      <h2 id="smPhTitle">포장재 사진</h2>
       <div class="row">
         <button class="btn sky sm" onclick="openScanCam()">📷 스캔 촬영 (자동)</button>
         <button class="btn line sm" onclick="pickSamplePhoto(false)">🖼 앨범·파일에서 고르기</button>
@@ -541,7 +541,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <button class="btn line" onclick="openExclEditor()">🚫 제외 구역 지정하기</button>
     </div>
     <button class="btn" onclick="saveSample()">저장</button>
-    <button class="btn line" id="smDelBtn" onclick="askDeleteSample()" style="display:none;color:#c62828;border-color:#c62828">🗑 이 한도견본 삭제</button>
+    <button class="btn line" id="smDelBtn" onclick="askDeleteSample()" style="display:none;color:#c62828;border-color:#c62828">🗑 이 견본 삭제</button>
   </section>
 </main>
 
@@ -582,7 +582,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
 </div>
 <div id="delDlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:130;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:14px;padding:22px 18px 16px;width:86%;max-width:360px;text-align:center">
-    <div style="font-size:18px;font-weight:bold;margin-bottom:10px">한도견본을 삭제할까요?</div>
+    <div style="font-size:18px;font-weight:bold;margin-bottom:10px">이 견본을 삭제할까요?</div>
     <div id="delDlgTxt" style="font-size:15px;line-height:1.55;margin-bottom:16px"></div>
     <div class="row"><button class="btn line" style="margin:0" onclick="closeDelDlg()">취소</button><button class="btn" style="margin:0;background:#c62828" onclick="doDeleteSample()">삭제</button></div>
   </div>
@@ -1832,7 +1832,7 @@ var S = {
 };
 var PAGE_TITLE = {
   'pg-main': '포장재 입고검사 · 제품확인 검사', 'pg-home': '포장재 입고검사', 'pg-pchk': '제품확인 검사', 'pg-pscan': '제품확인 검사', 'pg-prod': '제품 선택', 'pg-compare': '비교 결과',
-  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '견본 등록관리', 'pg-sample': '한도견본 등록', 'pg-barcode': '바코드로 확인'
+  'pg-corner': '모서리 맞추기', 'pg-logs': '검사 기록', 'pg-login': '관리자', 'pg-admin': '견본 등록관리', 'pg-sample': '포장재 등록', 'pg-barcode': '바코드로 확인'
 };
 
 /* ======================= 공통 도우미 ======================= */
@@ -2356,7 +2356,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-57';
+var APP_VER = '12.16-58';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -4649,7 +4649,7 @@ function closeDelDlg() { $('delDlg').style.display = 'none'; }
 async function doDeleteSample() {
   var s = S.smEdit; if (!s) return;
   closeDelDlg();
-  busy(true, '한도견본 삭제 중…');
+  busy(true, '견본 삭제 중…');
   try {
     await run('deleteSample', S.token, s.id);
     delete S.imgCache[s.photoId]; if (S.sampleQuad) delete S.sampleQuad[s.id]; if (S.hist) delete S.hist[s.id];
@@ -4689,7 +4689,7 @@ function renderAdmin() {
     return S.admType === '전체' || (prod ? prodKind(s) === S.admType : s.type === S.admType);
   });
   if (prod) list.sort(function (a, b) { return prodKind(a) < prodKind(b) ? -1 : prodKind(a) > prodKind(b) ? 1 : 0; });
-  if (!list.length) { $('admList').innerHTML = '<div class="empty">' + (prod ? '등록된 제품 견본이 없습니다.' : '등록된 한도견본이 없습니다.') + '</div>'; return; }
+  if (!list.length) { $('admList').innerHTML = '<div class="empty">' + (prod ? '등록된 제품이 없습니다.' : '등록된 포장재가 없습니다.') + '</div>'; return; }
   // 제품별로 묶어 접어 두기 : 제품명 줄을 누르면 그 제품의 견본만 펼침 (찾기 글자를 넣으면 모두 펼침)
   S.admOpen = S.admOpen || {};
   var groups = {}, order = [];
@@ -4735,12 +4735,13 @@ function openSampleForm(id) {
   var s = id ? S.admSamples.filter(function (x) { return x.id === id; })[0] : null;
   S.smEdit = s || null; S.smPhoto = null; S.smOrig = null;
   S.smProd = s ? isProdSample(s) : S.admKind === '제품';
-  var kindName = S.smProd ? '제품 견본' : '한도견본';
+  var kindName = S.smProd ? '제품' : '포장재';
+  PAGE_TITLE['pg-sample'] = kindName + (s ? ' 수정' : ' 등록');
   $('smTitle').textContent = s ? kindName + ' 수정 (' + s.id + ')' : '새 ' + kindName + ' 등록';
-  $('smTypeLbl').textContent = S.smProd ? '제품 견본 종류' : '포장자재 종류';
+  $('smTypeLbl').textContent = kindName + ' 종류';
   $('smType').innerHTML = '<option value="">선택하세요</option>' + (S.smProd ? PROD_TYPES.map(function (t) { return '<option value="' + t + '">' + t.replace('제품 ', '') + '</option>'; }) : TYPES.map(function (t) { return '<option>' + t + '</option>'; })).join('');
   $('smExclCard').style.display = S.smProd ? 'none' : 'block';
-  $('smPhTitle').textContent = S.smProd ? '제품 견본 사진' : '한도견본 사진';
+  $('smPhTitle').textContent = kindName + ' 사진';
   $('smPhHint').style.display = S.smProd ? 'none' : 'block';   // 자동 비교 안내는 포장재 한도견본에만
   $('smActiveLbl').textContent = S.smProd ? '사용 중 (해제하면 바코드로 확인에서 빠짐)' : '사용 중 (해제하면 검사 목록에서 숨김)';
   var names = {}; S.admSamples.forEach(function (x) { names[x.product] = 1; });
@@ -4823,14 +4824,14 @@ async function saveSample() {
   d.barcode = smCodes.join(',');
   d.note = buildNote(noteText($('smNote').value), [], S.smExcl || []);
   if (!d.product) { toast('제품명을 입력해 주세요.'); return; }
-  if (!d.type) { toast(S.smProd ? '제품 견본 종류(지박스·상표)를 선택해 주세요.' : '포장자재 종류를 선택해 주세요.'); return; }
+  if (!d.type) { toast(S.smProd ? '제품 종류(지박스·상표)를 선택해 주세요.' : '포장재 종류를 선택해 주세요.'); return; }
   var psKind = S.smProd ? d.type.replace('제품 ', '') : '';
   // 예전에 「기타 + 표시」로 저장된 제품 견본은 계속 같은 방식으로
   var psFallback = !!(S.smProd && S.smEdit && S.smEdit.type === '기타');
   var noteFor = function (codes) { var n = buildNote(noteText($('smNote').value), codes, S.smProd ? [] : (S.smExcl || [])); return psFallback ? (n ? n + ' ' : '') + '[제품견본:' + psKind + ']' : n; };
   if (S.smProd) { d.note = noteFor([]); if (psFallback) d.type = '기타'; if (!d.name) d.name = d.product + ' 제품 ' + psKind; }
   if (!S.smPhoto && !(S.smEdit && S.smEdit.photoId)) { if (!confirmLike('견본 사진 없이 저장할까요?\n(사진이 없으면 자동 비교를 할 수 없습니다)')) return; }
-  busy(true, (S.smProd ? '제품 견본' : '한도견본') + ' 저장 중…');
+  busy(true, (S.smProd ? '제품' : '포장재') + ' 저장 중…');
   try {
     var r;
     try { r = await run('saveSample', S.token, d, S.smPhoto); }
