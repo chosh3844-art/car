@@ -361,6 +361,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       </button>
     </div>
     <div id="mainMsg"></div>
+    <div class="hint" style="text-align:center;margin:16px 0 56px;font-size:14px">앱 버전 <span id="appVerMain"></span></div>
     <button id="qrBtn" onclick="openInstallQr()">📲 앱 설치 QR</button>
   </section>
 
@@ -2286,7 +2287,7 @@ function tryReload() {
 }
 async function init() {
   renderQrBtn();
-  $('appVer').textContent = APP_VER + (NATIVE ? ' · 휴대폰 앱 ' + (function () { try { return InspectNative.version(); } catch (e) { return ''; } })() : '');
+  $('appVerMain').textContent = $('appVer').textContent = APP_VER + (NATIVE ? ' · 휴대폰 앱 ' + (function () { try { return InspectNative.version(); } catch (e) { return ''; } })() : '');
   if (/Android/i.test(navigator.userAgent) && !NATIVE) $('apkBox').style.display = 'block';
   // 간단 설치판으로 열었으면 원래 앱(모서리 자동 촬영·구글 바코드 스캔)을 안내
   if (/Android/i.test(navigator.userAgent) && !NATIVE && isStandalone()) msg('mainMsg', 'warn', '<b>간단 설치판으로 열려 있습니다.</b><br>모서리 자동 촬영과 빠른 바코드 스캔은 원래 앱에서만 됩니다. 원래 앱을 설치한 뒤 이 간단 설치판은 지워 주세요.<a class="btn" style="text-align:center;text-decoration:none;margin-top:10px" href="'+$('apkBox').href+'">원래 앱 설치하기</a>');
@@ -2404,7 +2405,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-75';
+var APP_VER = '12.17-76';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
