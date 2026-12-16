@@ -2415,7 +2415,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-79';
+var APP_VER = '12.17-80';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5309,7 +5309,14 @@ async function saveSample() {
   var psFallback = !!(S.smProd && S.smEdit && S.smEdit.type === '기타');
   var noteFor = function (codes) { var n = buildNote(noteText($('smNote').value), codes, S.smProd ? [] : (S.smExcl || [])); return psFallback ? (n ? n + ' ' : '') + '[제품견본:' + psKind + ']' : n; };
   if (S.smProd) { d.note = noteFor([]); if (psFallback) d.type = '기타'; if (!d.name) d.name = d.product + ' 제품 ' + psKind; }
-  if (!S.smPhoto && !(S.smEdit && S.smEdit.photoId)) { if (!confirmLike('견본 사진 없이 저장할까요?\n(사진이 없으면 자동 비교를 할 수 없습니다)')) return; }
+  // 빠진 것이 있으면 한 번 알리고, [저장]을 한 번 더 눌러야 저장 (바코드는 보조상표·지박스만)
+  var noBc = !smCodes.length && BC_TYPES.indexOf($('smType').value.replace('제품 ', '')) >= 0, noPh = !S.smPhoto && !(S.smEdit && S.smEdit.photoId), kn = $('smType').value.replace('제품 ', '');
+  if (noBc || noPh) {
+    var ask = noBc && noPh ? '⚠ ' + kn + '의 바코드와 견본 사진이 없습니다.\n(바코드로 찾기와 자동 비교를 할 수 없습니다)'
+      : noBc ? '⚠ ' + kn + '의 바코드를 넣지 않았습니다.\n[제품 바코드] 칸에서 [스캔]을 눌러 넣어 주세요.\n(없으면 바코드로 찾기를 할 수 없습니다)'
+      : '견본 사진 없이 저장할까요?\n(사진이 없으면 자동 비교를 할 수 없습니다)';
+    if (!confirmLike(ask)) return;
+  }
   busy(true, (S.smProd ? '제품' : '포장자재') + ' 저장 중…');
   try {
     var r;
