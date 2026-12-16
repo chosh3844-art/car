@@ -109,7 +109,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #busy .sp { width:36px; height:36px; border:4px solid #dbe4f0; border-top-color:var(--sky); border-radius:50%; margin:0 auto 10px; animation:r 0.9s linear infinite; }
   #busyTxt { white-space:pre-line; line-height:1.5; }
   @keyframes r { to { transform:rotate(360deg); } }
-  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#222; color:#fff; padding:12px 18px; border-radius:10px; font-size:15px; z-index:120; display:none; max-width:90%; text-align:center; line-height:1.5; white-space:pre-line; }
+  #toast { position:fixed; left:50%; width:max-content; bottom:calc(var(--navh, 64px) + 84px); transform:translateX(-50%); background:#222; color:#fff; padding:12px 18px; border-radius:10px; font-size:15px; z-index:120; display:none; max-width:90%; text-align:center; line-height:1.5; white-space:pre-line; }
   #zoom { position:fixed; inset:0; background:#000; z-index:110; display:none; overflow:hidden; touch-action:none; -webkit-user-select:none; user-select:none; }
   #zoom img { position:absolute; left:0; top:0; max-width:none; transform-origin:0 0; will-change:transform; -webkit-user-drag:none; pointer-events:none; }
   #zoom .close { position:fixed; top:12px; right:12px; background:rgba(255,255,255,.9); border:0; border-radius:20px; padding:9px 16px; font-size:15px; font-weight:bold; z-index:111; }
@@ -1773,44 +1773,33 @@ function normText(s) {
 }
 function textDiff(sampleText, photoText) {
   var a = normText(sampleText).slice(0, 2500), b = normText(photoText).slice(0, 2500);
-  var n = a.length, m = b.length, W = m + 1, i, j;
-  var L = new Uint16Array((n + 1) * (m + 1));
+  var n = a.length, m = b.length, W = m + 1, i, j, k;
+  // D : 남은 글자를 같게 만드는 데 필요한 최소 글자 수 (바뀜·빠짐·더해짐을 각각 1자로 셈)
+  var D = new Uint16Array((n + 1) * (m + 1));
+  for (i = 0; i <= n; i++) D[i * W + m] = n - i;
+  for (j = 0; j <= m; j++) D[n * W + j] = m - j;
   for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) {
-    L[i * W + j] = a[i] === b[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+    var dg = D[(i + 1) * W + j + 1] + (a[i] === b[j] ? 0 : 1), sk = Math.min(D[(i + 1) * W + j], D[i * W + j + 1]) + 1;
+    D[i * W + j] = dg < sk ? dg : sk;
   }
-  var ops = []; i = 0; j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { ops.push(['=', a[i]]); i++; j++; }
-    else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) { ops.push(['-', a[i]]); i++; }
-    else { ops.push(['+', b[j]]); j++; }
+  var ops = [], same = 0; i = 0; j = 0;   // [견본 글자, 입고품 글자, 같은지]
+  while (i < n || j < m) {
+    var now = D[i * W + j];
+    if (i < n && j < m && now === D[(i + 1) * W + j + 1] + (a[i] === b[j] ? 0 : 1)) { var eq = a[i] === b[j]; if (eq) same++; ops.push([a[i++], b[j++], eq]); }
+    else if (i < n && now === D[(i + 1) * W + j] + 1) ops.push([a[i++], '', false]);
+    else ops.push(['', b[j++], false]);
   }
-  while (i < n) ops.push(['-', a[i++]]);
-  while (j < m) ops.push(['+', b[j++]]);
-  // 다른 부분 묶기 (사이에 같은 글자가 2개 이하면 하나로)
-  var changes = [], cur = null, eqRun = 0, k;
+  // 바로 붙어 있는 다른 글자만 한 군데로 묶음 (사이에 같은 글자가 하나라도 있으면 따로 셈)
+  var changes = [];
   for (k = 0; k < ops.length; k++) {
-    var o = ops[k];
-    if (o[0] === '=') {
-      if (cur) { eqRun++; cur.tail += o[1]; if (eqRun > 2) { cur.tail = cur.tail.slice(0, -eqRun); changes.push(cur); cur = null; } }
-      continue;
-    }
-    if (!cur) {
-      var before = '';
-      for (var q = k - 1; q >= 0 && before.length < 6; q--) if (ops[q][0] !== '+') before = ops[q][1] + before;
-      cur = { a: '', b: '', before: before, idx: k, tail: '' };
-    } else if (cur.tail) { cur.a += cur.tail; cur.b += cur.tail; cur.tail = ''; }
-    eqRun = 0;
-    if (o[0] === '-') cur.a += o[1]; else cur.b += o[1];
+    if (ops[k][2]) continue;
+    var s = k, ch = { a: '', b: '', before: '', after: '', n: 0 };
+    while (k < ops.length && !ops[k][2]) { ch.a += ops[k][0]; ch.b += ops[k][1]; ch.n++; k++; }
+    for (i = Math.max(0, s - 6); i < s; i++) ch.before += ops[i][1];   // 앞뒤 글자는 입고품에 찍힌 대로
+    for (i = k; i < Math.min(ops.length, k + 6); i++) ch.after += ops[i][1];
+    changes.push(ch);
   }
-  if (cur) { cur.tail = ''; changes.push(cur); }
-  changes.forEach(function (ch) {
-    var after = '', cnt = 0;
-    for (var q2 = ch.idx; q2 < ops.length && after.length < 6; q2++) { if (ops[q2][0] === '=') { cnt++; if (cnt > 0) after += ops[q2][1]; } }
-    ch.after = after;
-    delete ch.tail; delete ch.idx;
-  });
-  var lcs = L[0];
-  return { sim: (n + m) ? Math.round(2 * lcs / (n + m) * 1000) / 10 : 100, changes: changes, aLen: n, bLen: m };
+  return { sim: (n + m) ? Math.round(2 * same / (n + m) * 1000) / 10 : 100, chars: D[0], changes: changes, aLen: n, bLen: m };
 }
 
 if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { quickNcc_: quickNcc_, localAlign: localAlign, quadEdgeScore: quadEdgeScore, detectPaper: detectPaper, refinePaperQuad: refinePaperQuad, solveHomography: solveHomography, warpQuadData: warpQuadData, computeDiffData: computeDiffData, refineQuad: refineQuad, autoAlign: autoAlign, coarseQuad: coarseQuad, textDiff: textDiff };
@@ -2360,7 +2349,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-59';
+var APP_VER = '12.16-60';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3082,7 +3071,7 @@ async function usePhoto(img, hint) {
     var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
     S.photoCanvas = toCanvas(img, 3200);   // 촬영 원본을 최대한 크게 보관 (정밀 비교용)
     S.photo = toCanvas(S.photoCanvas, 2000).toDataURL('image/jpeg', 0.92);
-    S.cmp = null; S.cmpPending = null; S.final = ''; $('inReason').value = ''; S.pre = null;
+    S.cmp = null; S.cmpPending = null; S.cmpLim = null; $('inReason').value = ''; setFinal(''); S.pre = null;   // 앞 검사의 합격·불합격 불빛도 끔
     S.hint = null; S.preCropped = !!(hint && hint.full);
     if (hint && !hint.full) {
       // 촬영 직전 화면에서 맞춘 네 모서리 → 사진 좌표 (최대 화질 사진은 화면과 비율이 같을 때만)
@@ -3173,6 +3162,7 @@ async function finishCompare(sC, pC, quad, how, sampleQuad) {
   busy(true, '다른 곳 찾는 중…'); await sleep(30);
   // 견본도 테두리를 지정했으면 그 부분만 펴서 비교 기준으로 사용
   var ref = sC;
+  S.cmpLim = null;
   if (!sampleQuad) {
     // 사진 속 자재 크기에 맞춰 비교 크기 정하기 (가까이 찍으면 더 크게·정밀하게, 멀면 알맞게)
     var lw = (Math.hypot(quad[1].x - quad[0].x, quad[1].y - quad[0].y) + Math.hypot(quad[2].x - quad[3].x, quad[2].y - quad[3].y)) / 2;
@@ -3246,7 +3236,7 @@ function ocrSummary() {
   if (t.state === 'few') return '읽을 글자가 거의 없음';
   var ch = t.diff.changes;
   if (!ch.length) return '글자 같음 (일치율 ' + t.diff.sim + '%)';
-  return '글자 다름 ' + ch.length + '곳 (일치율 ' + t.diff.sim + '%): ' + ch.slice(0, 8).map(function (x) { return (x.a || '(없음)') + '→' + (x.b || '(없음)'); }).join(', ');
+  return '글자 다름 ' + t.diff.chars + '자 · ' + ch.length + '군데 (일치율 ' + t.diff.sim + '%): ' + ch.slice(0, 8).map(function (x) { return (x.a || '(없음)') + '→' + (x.b || '(없음)'); }).join(', ');
 }
 function renderOcr() {
   var t = S.cmp && S.cmp.text, h = '';
@@ -3255,7 +3245,7 @@ function renderOcr() {
   else if (t.state === 'err') h = '<div class="msg warn"><span>🔤 글자 비교를 하지 못했습니다: ' + esc(t.msg) + '</span><button class="btn line sm" onclick="startOcr()">다시</button></div>';
   else if (t.state === 'few') h = '<div class="msg info"><span>🔤 읽을 글자가 거의 없어 글자 비교는 하지 않았습니다.</span></div>';
   else if (!t.diff.changes.length) h = '<div class="msg ok"><span>🔤 ✔ 글자가 한도견본과 같습니다 (일치율 ' + t.diff.sim + '%)</span><button class="btn line sm" onclick="showOcr()">보기</button></div>';
-  else h = '<div class="msg ng"><span>🔤 글자가 <b>' + t.diff.changes.length + '곳</b> 다릅니다 (일치율 ' + t.diff.sim + '%)</span><button class="btn sm" onclick="showOcr()">보기</button></div>';
+  else h = '<div class="msg ng"><span>🔤 다른 글자 <b>' + t.diff.chars + '자</b> · ' + t.diff.changes.length + '군데 (일치율 ' + t.diff.sim + '%)</span><button class="btn sm" onclick="showOcr()">보기</button></div>';
   $('ocrBox').innerHTML = h;
 }
 function showOcr() {
@@ -3264,8 +3254,9 @@ function showOcr() {
   var h = '<h2 style="margin:0 0 6px;color:var(--navy)">🔤 글자 비교 결과</h2>' +
     '<div class="hint" style="margin-bottom:10px"><del>빨간 줄</del> = 한도견본에만 있는 글자, <ins>노란 글자</ins> = 입고품에 다르게 찍힌 글자<br>※ 사진이 흐리거나 반사가 있으면 글자를 잘못 읽을 수도 있으니 실물로 꼭 확인하세요.</div>';
   if (!ch.length) h += '<div class="msg ok">다른 글자가 없습니다.</div>';
+  else h += '<div class="msg ng">다른 글자는 모두 <b>' + t.diff.chars + '자</b>이고, ' + ch.length + '군데에 있습니다.</div>';
   ch.forEach(function (x, i) {
-    h += '<div class="tdiff"><b style="color:var(--navy)">' + (i + 1) + '.</b> …' + esc(x.before) + (x.a ? '<del>' + esc(x.a) + '</del>' : '') + (x.b ? '<ins>' + esc(x.b) + '</ins>' : '') + esc(x.after) + '…</div>';
+    h += '<div class="tdiff"><b style="color:var(--navy)">' + (i + 1) + '.</b> …' + esc(x.before) + (x.a ? '<del>' + esc(x.a) + '</del>' : '') + (x.b ? '<ins>' + esc(x.b) + '</ins>' : '') + esc(x.after) + '… <span class="hint">(' + x.n + '자)</span></div>';
   });
   h += '<details style="margin-top:10px"><summary class="hint">읽은 글자 전체 보기</summary><div class="hint" style="white-space:pre-wrap;margin-top:6px"><b>한도견본</b>\n' + esc(t.sampleText) + '\n\n<b>입고품</b>\n' + esc(t.photoText) + '</div></details>';
   h += '<button class="btn line" onclick="closeModal()">닫기</button>';
@@ -3292,7 +3283,7 @@ function rerunDiff(noDraw) {
     m = '<div class="msg ng">' + esc(r.msg) + ' [✋ 모서리 직접 맞추기]로 다시 해 주세요.</div>';
   } else {
     sum = '<div><b class="' + (r.count ? 'ng' : 'ok') + '">' + r.count + '곳</b>차이 의심</div>' +
-      '<div><b class="' + (r.rate >= 1 ? 'ng' : 'ok') + '">' + r.rate + '%</b>차이 면적</div>' +
+      '<div><b class="' + (r.count ? 'ng' : 'ok') + '">' + r.rate + '%</b>차이 면적</div>' +
       sensCell();
     if (r.rate >= 12) m = '<div class="msg warn">차이가 너무 넓게 나왔습니다. 위치가 잘못 맞춰졌거나 다른 자재일 수 있습니다. [번갈아 보기]로 확인하고, 이상하면 [✋ 모서리 직접 맞추기]를 눌러 주세요.</div>';
     else if (r.count) m = '<div class="msg ng">빨간 네모 <b>' + r.count + '곳</b>이 견본과 다릅니다. 아래 번호를 누르면 견본과 나란히 크게 보입니다.</div>';
@@ -3336,27 +3327,48 @@ function renderDiffCanvas() {
     var gr = r.grid;
     g.fillStyle = 'rgba(255,0,0,0.13)';   // 옅게 칠해 아래 글자·무늬가 보이게
     for (var i = 0; i < gr.mask.length; i++) if (gr.mask[i]) g.fillRect((i % gr.gw) * gr.bs, Math.floor(i / gr.gw) * gr.bs, gr.bs, gr.bs);
-    var mxL = Math.max(c.W, c.H), lw = Math.max(2, Math.round(mxL / 300)), p = lw * 2, fs = Math.max(16, Math.round(mxL / 28)), lh = Math.round(fs * 1.15);
-    g.lineWidth = lw; g.strokeStyle = '#ff1744';
-    g.font = 'bold ' + fs + 'px sans-serif';
-    var hit = function (u, v) { return u.x < v.x + v.w && v.x < u.x + u.w && u.y < v.y + v.h && v.y < u.y + u.h; };
-    var frames = r.boxes.map(function (b) { return { x: b.x - p, y: b.y - p, w: b.w + 2 * p, h: b.h + 2 * p }; }), tags = [];
-    frames.forEach(function (f) { g.strokeRect(f.x, f.y, f.w, f.h); });
-    // 번호표 : 그림 밖으로 나가지 않고, 다른 네모·번호표를 가리지 않는 자리(위 → 아래 → 왼쪽 → 오른쪽)에 붙임
-    frames.forEach(function (f, k) {
-      var tw = Math.round(g.measureText(String(k + 1)).width + fs * 0.5);
-      var inX = function (x) { return clampi(x, 0, Math.max(0, c.W - tw)); }, inY = function (y) { return clampi(y, 0, Math.max(0, c.H - lh)); };
-      var cand = [[f.x, f.y - lh], [f.x + f.w - tw, f.y - lh], [f.x, f.y + f.h], [f.x + f.w - tw, f.y + f.h], [f.x - tw, f.y], [f.x + f.w, f.y]]
-        .map(function (q) { return { x: inX(q[0]), y: inY(q[1]), w: tw, h: lh }; });
-      var bad = cand.map(function (t) { return tags.filter(function (o) { return hit(t, o); }).length * 10 + frames.filter(function (o) { return hit(t, { x: o.x + 1, y: o.y + 1, w: o.w - 2, h: o.h - 2 }); }).length; });
-      var t = cand[bad.indexOf(Math.min.apply(null, bad))];
-      tags.push(t);
-      g.fillStyle = '#ff1744'; g.fillRect(t.x, t.y, t.w, t.h);
-      g.fillStyle = '#fff'; g.fillText(String(k + 1), t.x + fs * 0.25, t.y + fs * 0.95);
-    });
+    drawMarks(g);
   }
   if (c.excl && c.excl.length && !c.sampleQuad) c.excl.forEach(function (q, k) { exRect(g, q.x * c.W, q.y * c.H, q.w * c.W, q.h * c.H, String(k + 1)); });
   return cv;
+}
+/* 빨간 네모와 번호 그리기 (차이 표시·번갈아·한도견본·입고품에 똑같이 사용) */
+function drawMarks(g) {
+  var c = S.cmp, r = c.res; if (!r || !r.ok || !r.boxes.length) return;
+  var mxL = Math.max(c.W, c.H), lw = Math.max(2, Math.round(mxL / 300)), p = lw * 2, fs = Math.max(16, Math.round(mxL / 28)), lh = Math.round(fs * 1.15);
+  g.lineWidth = lw; g.strokeStyle = '#ff1744';
+  g.font = 'bold ' + fs + 'px sans-serif';
+  var hit = function (u, v) { return u.x < v.x + v.w && v.x < u.x + u.w && u.y < v.y + v.h && v.y < u.y + u.h; };
+  var frames = r.boxes.map(function (b) { return { x: b.x - p, y: b.y - p, w: b.w + 2 * p, h: b.h + 2 * p }; }), tags = [];
+  frames.forEach(function (f) { g.strokeRect(f.x, f.y, f.w, f.h); });
+  // 번호표 : 그림 밖으로 나가지 않고, 다른 네모·번호표를 가리지 않는 자리(위 → 아래 → 왼쪽 → 오른쪽)에 붙임
+  frames.forEach(function (f, k) {
+    var tw = Math.round(g.measureText(String(k + 1)).width + fs * 0.5);
+    var inX = function (x) { return clampi(x, 0, Math.max(0, c.W - tw)); }, inY = function (y) { return clampi(y, 0, Math.max(0, c.H - lh)); };
+    var cand = [[f.x, f.y - lh], [f.x + f.w - tw, f.y - lh], [f.x, f.y + f.h], [f.x + f.w - tw, f.y + f.h], [f.x - tw, f.y], [f.x + f.w, f.y]]
+      .map(function (q) { return { x: inX(q[0]), y: inY(q[1]), w: tw, h: lh }; });
+    var bad = cand.map(function (t) { return tags.filter(function (o) { return hit(t, o); }).length * 10 + frames.filter(function (o) { return hit(t, { x: o.x + 1, y: o.y + 1, w: o.w - 2, h: o.h - 2 }); }).length; });
+    var t = cand[bad.indexOf(Math.min.apply(null, bad))];
+    tags.push(t);
+    g.fillStyle = '#ff1744'; g.fillRect(t.x, t.y, t.w, t.h);
+    g.fillStyle = '#fff'; g.fillText(String(k + 1), t.x + fs * 0.25, t.y + fs * 0.95);
+  });
+  
+}
+/* 원본 사진 위에도 같은 자리에 빨간 네모와 번호 그리기 (사진 속 기울기에 맞춤) */
+function drawMarksOrig(g) {
+  var c = S.cmp, r = c.res; if (!r || !r.ok || !r.boxes.length || !c.quadP) return;
+  var k = S.photoCanvas.width / c.pCw, h = solveHomography(cornersOf(c.W, c.H), c.quadP.map(function (p) { return { x: p.x * k, y: p.y * k }; }));
+  if (!h) return;
+  var mx = Math.max(S.photoCanvas.width, S.photoCanvas.height), lw = Math.max(2, Math.round(mx / 400)), fs = Math.max(16, Math.round(mx / 45)), p = Math.max(c.W, c.H) / 150;
+  g.lineWidth = lw; g.strokeStyle = '#ff1744'; g.font = 'bold ' + fs + 'px sans-serif';
+  r.boxes.forEach(function (b, n) {
+    var q = [[b.x - p, b.y - p], [b.x + b.w + p, b.y - p], [b.x + b.w + p, b.y + b.h + p], [b.x - p, b.y + b.h + p]].map(function (v) { return hApply(h, v[0], v[1]); });
+    g.beginPath(); q.forEach(function (v, i) { if (i) g.lineTo(v.x, v.y); else g.moveTo(v.x, v.y); }); g.closePath(); g.stroke();
+    var tw = g.measureText(String(n + 1)).width + fs * 0.5, tx = clampi(Math.min(q[0].x, q[3].x), 0, S.photoCanvas.width - tw), ty = Math.max(0, Math.min(q[0].y, q[1].y) - fs * 1.15);
+    g.fillStyle = '#ff1744'; g.fillRect(tx, ty, tw, fs * 1.15);
+    g.fillStyle = '#fff'; g.fillText(String(n + 1), tx + fs * 0.25, ty + fs * 0.95);
+  });
 }
 /* 차이 번호 순서 : 위에서 아래로, 같은 높이는 왼쪽에서 오른쪽으로 */
 function readOrder(list, H) {
@@ -3398,14 +3410,15 @@ function drawView() {
     // 찍은 사진 전체 (잘림 없이)
     cv.width = S.photoCanvas.width; cv.height = S.photoCanvas.height;
     cv.getContext('2d').drawImage(S.photoCanvas, 0, 0);
+    drawMarksOrig(cv.getContext('2d'));
     $('viewLbl').textContent = '찍은 원본 사진 (전체)'; $('viewLbl').style.display = ''; $('viewBox').style.borderColor = '#888';
-    cv.onclick = function () { zoom(S.photo); };
+    cv.onclick = function () { zoom(cv.toDataURL('image/jpeg', 0.9)); };
     fitView();
     return;
   }
   cv.width = c.W; cv.height = c.H;
   var g = cv.getContext('2d');
-  var put = function (src, lbl, color) { g.drawImage(src, 0, 0, c.W, c.H); $('viewLbl').textContent = lbl; $('viewLbl').style.display = lbl ? '' : 'none'; $('viewBox').style.borderColor = color; };
+  var put = function (src, lbl, color) { g.drawImage(src, 0, 0, c.W, c.H); if (S.view !== 'diff') drawMarks(g); $('viewLbl').textContent = lbl; $('viewLbl').style.display = lbl ? '' : 'none'; $('viewBox').style.borderColor = color; if (lbl) placeLbl(); };
   if (S.view === 'diff') put(renderDiffCanvas(), '', '#ff1744')   /* 안내 글자가 번호를 가리지 않게 비움 */;
   else if (S.view === 'sample') put(c.ref, '한도견본', '#2b8fd6');
   else if (S.view === 'photo') put(c.aligned, '입고품 (위치 맞춤)', '#f2a33a');
@@ -3416,13 +3429,26 @@ function drawView() {
   }
   fitView();
   cv.onclick = function (e) {
-    if (S.view === 'diff' && c.res && c.res.ok) {   // 빨간 네모를 누르면 그곳만 견본과 나란히 크게
+    if (c.res && c.res.ok) {   // 빨간 네모를 누르면 그곳만 견본과 나란히 크게
       var rc = cv.getBoundingClientRect(), k = c.W / rc.width, x = (e.clientX - rc.left) * k, y = (e.clientY - rc.top) * k, tol = 10 * k, hitK = -1, ar = Infinity;
       c.res.boxes.forEach(function (b, n) { if (x >= b.x - tol && x <= b.x + b.w + tol && y >= b.y - tol && y <= b.y + b.h + tol && b.w * b.h < ar) { ar = b.w * b.h; hitK = n; } });
       if (hitK >= 0) { zoomDiff(hitK); return; }
     }
     stopBlink(); zoom(S.view === 'diff' ? renderDiffCanvas().toDataURL('image/jpeg', 0.9) : cv.toDataURL('image/jpeg', 0.9)); if (S.view === 'blink') drawView();
   };
+}
+/* 이름표 자리 : 왼쪽 위 → 오른쪽 위 → 왼쪽 아래 → 오른쪽 아래 중 빨간 네모와 가장 덜 겹치는 곳 */
+function placeLbl() {
+  var el = $('viewLbl'), c = S.cmp, bx = c.res && c.res.ok ? c.res.boxes : [], best = 0, bn = Infinity;
+  [0, 1, 2, 3].forEach(function (k) {
+    var n = bx.filter(function (b) {
+      var l = k % 2 ? b.x + b.w > c.W * 0.55 : b.x < c.W * 0.45, v = k > 1 ? b.y + b.h > c.H * 0.8 : b.y < c.H * 0.22;
+      return l && v;
+    }).length;
+    if (n < bn) { bn = n; best = k; }
+  });
+  el.style.left = best % 2 ? 'auto' : '8px'; el.style.right = best % 2 ? '8px' : 'auto';
+  el.style.top = best > 1 ? 'auto' : '8px'; el.style.bottom = best > 1 ? '8px' : 'auto';
 }
 function makeResultImage() {
   var c = S.cmp;
@@ -3441,7 +3467,8 @@ function makeResultImage() {
 function setFinal(v) {
   S.final = v;
   if (v === '불합격' && !$('inReason').value.trim() && S.cmp && S.cmp.text && S.cmp.text.diff && S.cmp.text.diff.changes.length) {
-    $('inReason').value = '글자 다름: ' + S.cmp.text.diff.changes.slice(0, 3).map(function (x) { return (x.a || '(없음)') + '→' + (x.b || '(없음)'); }).join(', ');
+    var chs = S.cmp.text.diff.changes;
+    $('inReason').value = ('글자 다름 ' + S.cmp.text.diff.chars + '자: ' + chs.slice(0, 8).map(function (x) { return (x.a || '(없음)') + '→' + (x.b || '(없음)'); }).join(', ') + (chs.length > 8 ? ' 외 ' + (chs.length - 8) + '군데' : '')).slice(0, 490);
   }
   var ab = document.querySelector('.actbar'); if (ab) ab.classList.toggle('fail', v === '불합격');
   if ($('pg-compare').classList.contains('on')) setTimeout(fitView, 0);
@@ -4424,7 +4451,7 @@ function cornerApply() {
 async function saveInspect() {
   if (!S.cmp || !S.cmp.res) { toast('자동 비교 결과가 없습니다.'); return; }
   if (!S.final) { toast('최종 판정(합격/불합격)을 눌러 주세요.'); return; }
-  var reason = $('inReason').value.trim();
+  var reason = S.final === '불합격' ? $('inReason').value.trim() : '';   // 불합격을 눌렀다가 합격으로 바꾸면 사유는 저장하지 않음
   if (S.final === '불합격' && !reason) { toast('불합격 사유를 적어 주세요.'); $('inReason').focus(); return; }
   var r = S.cmp.res;
   var d = {
