@@ -222,6 +222,19 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   #typeGrid button:active { transform:scale(.97); }
   #typeGrid button small { color:#263238; background:#fff; border-radius:99px; padding:3px 9px; margin-top:3px; font-weight:bold; line-height:1.3; }
   #typeGrid button small.none { background:rgba(255,255,255,.16); color:#fff; font-weight:normal; }
+  /* 견본 관리 : 포장재 = 남색, 제품 = 초록 (그 밖의 색은 쓰지 않음) */
+  #pg-admin { --th:#1f3864; --thBg:linear-gradient(135deg,#2d5196,#1a3060); --thSoft:#e3ebf7; --thLine:#c3d2ea; }
+  #pg-admin.prod { --th:#0b6e4f; --thBg:linear-gradient(135deg,#0b6e4f,#14875f); --thSoft:#dff1ea; --thLine:#b5dccd; }
+  #admKind button { border:0; font-weight:bold; }
+  #admKind button.k0 { background:#e3ebf7; color:#1f3864; }
+  #admKind button.k1 { background:#dff1ea; color:#0b6e4f; }
+  #admKind button.k0.on { background:linear-gradient(135deg,#2d5196,#1a3060); color:#fff; }
+  #admKind button.k1.on { background:linear-gradient(135deg,#0b6e4f,#14875f); color:#fff; }
+  #admTabs button { background:var(--thSoft); border-color:var(--thLine); color:var(--th); }
+  #admTabs button.on { background:var(--th); border-color:var(--th); color:#fff; }
+  #admNewBtn { background:var(--thBg); }
+  #admSearch { border-color:var(--thLine); }
+  #pg-admin .admHead .nm { color:var(--th); }
   #pchkBtn { border:0; color:#fff; background:linear-gradient(135deg,#0b6e4f,#14875f); padding:20px 16px; box-shadow:0 4px 14px rgba(20,40,80,.18); }
   #pchkBtn:active { background:#095a41; }
   #pchkBtn .ds { color:#fff; font-size:14px; }
@@ -2341,7 +2354,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.16-54';
+var APP_VER = '12.16-55';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -4654,11 +4667,12 @@ function adminFail(e) {
 }
 function renderAdmin() {
   var prod = S.admKind === '제품';
+  $('pg-admin').classList.toggle('prod', prod);
   $('admKind').innerHTML = ['포장재', '제품'].map(function (k) {
-    return '<button class="' + ((S.admKind || '포장재') === k ? 'on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장재' ? '📦 포장재 한도견본' : '🔍 제품 견본') + '</button>';
+    return '<button class="' + (k === '제품' ? 'k1' : 'k0') + ((S.admKind || '포장재') === k ? ' on' : '') + '" style="flex:1;font-size:16px;padding:10px" onclick="S.admKind=\'' + k + '\';S.admType=\'전체\';renderAdmin()">' + (k === '포장재' ? '📦 포장재 한도견본' : '🔍 제품 견본') + '</button>';
   }).join('');
   $('admNewBtn').textContent = '＋ 새 등록';
-  $('admSearch').placeholder = prod ? '제품명·바코드로 찾기 (제품 견본)' : '제품명·바코드로 찾기 (한도견본)';
+  $('admSearch').placeholder = '제품명·바코드로 찾기';
   var subs = prod ? ['전체', '지박스', '상표', '미사용', '사진 없음'] : ['전체'].concat(TYPES).concat(['미사용', '사진 없음']);
   if (subs.indexOf(S.admType) < 0) S.admType = '전체';
   $('admTabs').innerHTML = subs.map(function (t) {
