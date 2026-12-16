@@ -2423,7 +2423,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.17-84';
+var APP_VER = '12.17-85';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5113,7 +5113,10 @@ function renderAdmin() {
   order.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
   var tOrd = function (s) { var t = prod ? prodKind(s) : s.type, k = (prod ? ['지박스', '상표'] : TYPES).indexOf(t); return k < 0 ? 99 : k; };
   var html = '<div class="hint" style="margin:6px 2px 4px"><span id="admCnt">' + (prod ? '등록된 제품 ' : '등록된 포장자재 ') + list.length + '건</span></div>';
-  order.forEach(function (pn, gi) {
+  // 전체 : 제품별로 묶어 펼치기 / 종류를 고르면 : 펼치지 않고 견본을 바로 한 줄씩
+  var flat = S.admType !== '전체', kindTab = flat && S.admType !== '미사용' && S.admType !== '사진 없음';
+  if (flat) order.forEach(function (pn) { groups[pn].sort(function (a, b) { return tOrd(a) - tOrd(b); }).forEach(function (s) { html += admRow(s, prod, !kindTab, true); }); });
+  else order.forEach(function (pn, gi) {
     var g = groups[pn].sort(function (a, b) { return tOrd(a) - tOrd(b); });
     var open = (!!q && !S.admWord) || !!S.admOpen[pn];
     var cnt = {}; g.forEach(function (s) { var t = prod ? prodKind(s) : s.type; cnt[t] = (cnt[t] || 0) + 1; });
@@ -5125,9 +5128,7 @@ function renderAdmin() {
       '<span class="badge">' + g.length + '</span></div>';
     if (!open) { html += '</div>'; return; }
     g.forEach(function (s) {
-    html += '<div class="item" onclick="openSampleForm(\'' + s.id + '\')"><span class="badge ' + (s.active ? '' : 'gray') + '">' + esc(prod ? prodKind(s) : s.type) + '</span>' +
-      '<div class="grow"><div class="nm">' + esc(s.product) + (s.active ? '' : ' <span class="badge gray">미사용</span>') + '</div>' +
-      '<div class="sub">' + esc(s.id) + ' · ' + esc(s.supplier || '-') + (s.photoId ? '' : ' · <b style="color:var(--ng)">사진 없음</b>') + (codesOf(s).length ? ' · <span class="bcCode" style="font-size:12px">▥ ' + esc(codesOf(s).map(function (c) { return c.length > 24 ? c.slice(0, 24) + '…' : c; }).join(', ')) + '</span>' : '') + (noteExcl(s.note).length ? ' · 제외 ' + noteExcl(s.note).length + '곳' : '') + '</div></div><span>›</span></div>';
+      html += admRow(s, prod, true, false);
     });
     html += '</div>';
   });
@@ -5215,6 +5216,13 @@ document.addEventListener('click', function (e) {
   if (!e.target.closest || !e.target.closest('#admFind')) admSug(false);
   if (!e.target.closest || !e.target.closest('#prodFind')) prodSug(false);
 });
+/* 견본 한 줄 (누르면 수정 화면) : badge = 종류 표시, withName = 따로 넣은 품목명 표시 */
+function admRow(s, prod, badge, withName) {
+  return '<div class="item" onclick="openSampleForm(\'' + s.id + '\')">' + (badge ? '<span class="badge ' + (s.active ? '' : 'gray') + '">' + esc(prod ? prodKind(s) : s.type) + '</span>' : '') +
+      '<div class="grow"><div class="nm">' + esc(s.product) + (s.active ? '' : ' <span class="badge gray">미사용</span>') + '</div>' +
+      (withName && s.name && s.name !== s.product + ' ' + s.type && s.name !== s.product + ' ' + showType(s) ? '<div class="sub">' + esc(s.name) + '</div>' : '') +
+      '<div class="sub">' + esc(s.id) + ' · ' + esc(s.supplier || '-') + (s.photoId ? '' : ' · <b style="color:var(--ng)">사진 없음</b>') + (codesOf(s).length ? ' · <span class="bcCode" style="font-size:12px">▥ ' + esc(codesOf(s).map(function (c) { return c.length > 24 ? c.slice(0, 24) + '…' : c; }).join(', ')) + '</span>' : '') + (noteExcl(s.note).length ? ' · 제외 ' + noteExcl(s.note).length + '곳' : '') + '</div></div><span>›</span></div>';
+}
 function admToggle(gi) {
   var h = document.querySelectorAll('#admList .admHead')[gi]; if (!h) return;
   var pn = h.getAttribute('data-p'); S.admOpen = S.admOpen || {};
