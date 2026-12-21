@@ -52,6 +52,10 @@ body.withbar iframe{top:calc(54px + env(safe-area-inset-top));height:calc(100% -
 #fsheet .sub{display:block;width:100%;border:1px solid #c9d3e0;border-radius:12px;background:#f4f7fb;color:#16202b;font:inherit;min-height:46px;margin:8px 0 0;cursor:pointer}
 #fsheet ol{margin:8px 0 0;padding-left:22px}
 #fsheet .ok{background:#e8f6ec;color:#166534;border-radius:12px;padding:12px;margin-top:10px;font-weight:700}
+#fsheet .msg{background:#e8f1fc;color:#0b2f66;border-radius:12px;padding:12px 14px;font-size:17px;margin:8px 0}
+#fsheet .warn{background:#fff4e5;color:#8a4b00;border-radius:12px;padding:10px 12px;font-size:15px;margin:0 0 8px}
+#fWait{text-align:center;padding:16px 0 6px}#fWait b{display:block;font-size:17px;color:#0b2f66}
+#fWait .spin{width:34px;height:34px;margin:0 auto 10px;border:4px solid #d6e4f5;border-top-color:#0057b8;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 #fsheet .gray{color:#5b6878;font-size:14px}
 #note{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:8;background:#16202b;color:#fff;border-radius:12px;padding:12px 14px;font-size:15px;display:none;text-align:center}
 @media (prefers-reduced-motion:reduce){#splash{transition:none}}
@@ -59,7 +63,7 @@ body.withbar iframe{top:calc(54px + env(safe-area-inset-top));height:calc(100% -
 </head>
 <body>
 <div id="splash"><img id="spImg" src="icon-512.png" alt=""><b id="spName">배차관리</b><span>업무용 차량 배차 신청 · 불러오는 중…</span></div>
-<div id="bar"><img id="barImg" src="icon-192.png" alt=""><span><b>앱으로 설치</b><br>앱스·바탕화면에 아이콘이 생깁니다</span><button id="inst">설치</button><button id="close" aria-label="닫기">×</button></div>
+<div id="bar"><img id="barImg" src="icon-192.png" alt=""><span><b>앱으로 설치</b><br>앱스에 앱이 설치됩니다</span><button id="inst">설치</button><button id="close" aria-label="닫기">×</button></div>
 <iframe id="app" title="업무용 차량 배차 신청" allow="clipboard-write; web-share"></iframe>
 <div id="fsheet" role="dialog" aria-modal="true"><div class="box" id="fbox"></div></div>
 <div id="note"></div>
@@ -92,7 +96,7 @@ function loadApp(){fr.src=APP_URL+'?w=1'+(CODE?'&f='+CODE:'')+(standalone?'&app=
 applyFactory(CODE);
 /* ── 한 휴대폰에 공장 앱은 하나만: 새 공장 앱을 설치하면 이전 공장 앱은 막음 ── */
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return ''}
-function setActive(c){if(FAC[c]){ls('act_fac',c);ls('pend_fac',null)}}
+function setActive(c){if(FAC[c]){var o=ls('act_fac');if(FAC[o]&&o!==c)ls('prev_fac',o);ls('act_fac',c);ls('pend_fac',null)}}
 function markPend(){if(FAC[CODE])ls('pend_fac',CODE)}
 var LOCKED=false,APPC=CODE;
 function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k)||'';if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}return ''}
@@ -122,8 +126,8 @@ function showLocked(){
   var d=document.createElement('div');d.id='locked';
   d.innerHTML='<img src="'+APPC+'/icon-192.png" alt=""><h2>이 앱은 더 이상 사용할 수 없습니다</h2>'
    +'<p>이 휴대폰은 <b>"'+now+'"</b> 앱으로 바뀌어,<br><b>"'+me+'"</b> 앱은 사용이 막혔습니다.</p>'
-   +'<div class="lk"><b>이렇게 하세요</b><ol><li>앱스·바탕화면에서 <b>"'+now+'"</b> 아이콘을 눌러 사용하세요.</li><li>이 <b>"'+me+'"</b> 아이콘은 길게 누른 뒤 <b>[삭제]</b>(또는 [홈 화면에서 삭제])를 누르세요.</li><li>다시 '+FAC[APPC][0]+'에서 쓰려면 담당자가 보낸 <b>'+FAC[APPC][0]+' 링크·QR</b>로 다시 설치하세요.</li></ol></div>'
-   +'<a class="lkbtn" href="'+browserHref(url)+'">"'+now+'" 아이콘이 없으면 여기를 눌러 만들기</a>';
+   +'<div class="lk"><b>이렇게 하세요</b><ol><li>앱스(앱 목록)에서 <b>"'+now+'"</b> 앱을 눌러 사용하세요.</li><li>이 <b>"'+me+'"</b> 앱은 앱스에서 길게 누른 뒤 <b>[삭제]</b>(또는 [설치 삭제])를 누르세요.</li><li>다시 '+FAC[APPC][0]+'에서 쓰려면 담당자가 보낸 <b>'+FAC[APPC][0]+' 링크·QR</b>로 다시 설치하세요.</li></ol></div>'
+   +'<a class="lkbtn" href="'+browserHref(url)+'">"'+now+'" 앱이 없으면 여기를 눌러 설치</a>';
   document.body.appendChild(d);
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&!LOCKED&&isLocked()){LOCKED=true;showLocked()}});
@@ -151,7 +155,7 @@ window.addEventListener('beforeinstallprompt',function(e){
 });
 document.getElementById('inst').addEventListener('click',function(){hideBar();if(!promptNow())showManual()});
 document.getElementById('close').addEventListener('click',function(){hideBar();try{localStorage.setItem('inst_closed','1')}catch(x){}});
-window.addEventListener('appinstalled',function(){setActive(CODE);fEv=null;hideBar();toApp({t:'instResult',ok:true,code:CODE});note('✔ 설치했습니다. 앱스·바탕화면에서 "'+shortOf(CODE)+'"를 누르세요.')});
+window.addEventListener('appinstalled',function(){setActive(CODE);fEv=null;hideBar();toApp({t:'instResult',ok:true,code:CODE});note('✔ 설치했습니다. 앱스(앱 목록)에서 "'+shortOf(CODE)+'"을 누르세요.')});
 function note(t){var n=document.getElementById('note');n.textContent=t;n.style.display='block';clearTimeout(note.t);note.t=setTimeout(function(){n.style.display='none'},4500)}
 function closeSheet(){fsheet.classList.remove('on')}
 fsheet.addEventListener('click',function(e){if(e.target===fsheet)closeSheet()});
@@ -159,30 +163,47 @@ function promptNow(){
   var e=fEv;if(!e)return false;fEv=null;markPend();
   try{
     var pr=e.prompt();if(pr&&pr.catch)pr.catch(function(){fEv=e;showBig()});
-    e.userChoice.then(function(r){var ok=r&&r.outcome==='accepted';if(ok)setActive(CODE);toApp({t:'instResult',ok:ok,code:CODE});if(ok)note('✔ 설치했습니다. 앱스·바탕화면에서 "'+shortOf(CODE)+'"를 누르세요.')});
+    e.userChoice.then(function(r){var ok=r&&r.outcome==='accepted';if(ok)setActive(CODE);toApp({t:'instResult',ok:ok,code:CODE});if(ok)note('✔ 설치했습니다. 앱스(앱 목록)에서 "'+shortOf(CODE)+'"을 누르세요.')});
   }catch(x){fEv=e;return false}
   return true;
 }
 function manualSteps(){
   if(isIos)return '<ol><li>화면 아래(또는 위) <b>공유(□↑)</b>를 누릅니다</li><li><b>[홈 화면에 추가]</b> → <b>[추가]</b></li></ol>';
-  if(isSam)return '<ol><li>맨 위 주소 칸 오른쪽의 <b>⬇ 단추(앱 설치)</b>를 누르고 <b>[설치]</b></li><li>⬇ 단추가 없으면: 아래 <b>메뉴(≡)</b> → <b>[현재 페이지 추가]</b> → <b>[홈 화면]</b></li></ol>';
-  return '<ol><li>화면 오른쪽 위 <b>⋮</b>(점 3개)를 누릅니다</li><li><b>[앱 설치]</b> 또는 <b>[홈 화면에 추가]</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>를 누릅니다</li></ol>';
+  if(isSam)return '<ol><li>맨 위 주소 칸 오른쪽의 <b>⬇ 단추(앱 설치)</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>를 누릅니다</li></ol>';
+  return '<ol><li>화면 오른쪽 위 <b>⋮</b>(점 3개)를 누릅니다</li><li><b>[앱 설치]</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>를 누릅니다</li></ol>';
 }
 function head(c){c=c||CODE;return '<h3><img src="'+(c?c+'/':'')+'icon-192.png" alt="">'+shortOf(c)+' 설치</h3>'}
+function instHead(){
+  var prev=ls('act_fac');if(prev===CODE)prev=ls('prev_fac');var fn=FAC[CODE]?FAC[CODE][0]:'하이트진로';
+  var h=head()+'<div class="msg"><b>'+fn+'</b>'+ro(fn)+' 앱을 설치합니다.</div>';
+  if(FAC[prev]&&prev!==CODE){var a=FAC[prev][0].replace(/^하이트진로\s*/,''),b=fn.replace(/^하이트진로\s*/,'');h+='<div class="warn">'+a+'에서 '+b+ro(b)+' 공장이 바뀌었습니다.<br>설치하면 예전 <b>"'+shortOf(prev)+'"</b> 앱은 쓸 수 없습니다.</div>'}
+  return h;
+}
+var waitT=null;
 function showWelcome(){
-  markPend();
-  var h=head()+'<div><b>'+(FAC[CODE]?FAC[CODE][0]:'하이트진로')+'</b> 업무용 차량 배차신청 앱입니다.<br>앱스·바탕화면에 아이콘을 만들어 두면 다음부터 한 번에 열립니다.</div>';
-  if(fEv){h+='<button class="big" id="fMake">설치</button><div class="gray">누른 뒤 나온 창에서 <b>[설치]</b>를 한 번 더 누르면 끝입니다.</div>'}
-  else{h+='<div style="margin-top:10px"><b>설치 방법</b>'+manualSteps()+'</div><div class="gray" id="fWait" style="margin-top:4px">잠시 뒤 이 자리에 <b>[설치]</b> 단추가 생기면 그것을 눌러도 됩니다.</div>'}
-  h+='<button class="sub" id="fX">나중에 하기 (지금은 그냥 쓰기)</button>';
+  markPend();if(waitT){clearInterval(waitT);waitT=null}
+  var h=instHead();
+  if(fEv){
+    h+='<button class="big" id="fMake">앱 설치</button><div class="gray">누르면 나오는 창에서 <b>[설치]</b>를 누르면 끝입니다. 앱스(앱 목록)에 <b>"'+shortOf(CODE)+'"</b> 앱이 생깁니다.</div>';
+  }else if(isIos){
+    h+='<div style="margin-top:10px"><b>설치 방법</b>'+manualSteps()+'</div>';
+  }else{
+    h+='<div id="fWait"><div class="spin"></div><b>설치 준비 중입니다…</b><div class="gray">잠시만 기다리면 [앱 설치] 단추가 나옵니다.</div></div>';
+  }
+  h+='<button class="sub" id="fX">나중에 하기</button>';
   fbox.innerHTML=h;fsheet.classList.add('on');
   document.getElementById('fX').onclick=closeSheet;
   var b=document.getElementById('fMake');if(b)b.onclick=function(){closeSheet();if(!promptNow())showManual()};
-  if(!fEv){var w=setInterval(function(){if(!fsheet.classList.contains('on')){clearInterval(w);return}if(fEv){clearInterval(w);showWelcome()}},400)}
+  if(!fEv&&!isIos){var t0w=Date.now();waitT=setInterval(function(){
+    if(!fsheet.classList.contains('on')){clearInterval(waitT);waitT=null;return}
+    if(fEv){clearInterval(waitT);waitT=null;showWelcome();return}
+    if(Date.now()-t0w>7000){clearInterval(waitT);waitT=null;var wb=document.getElementById('fWait');if(wb)wb.outerHTML='<div class="gray" style="margin-top:10px">설치 단추가 나오지 않으면 이렇게 하세요:</div>'+manualSteps()+'<div class="gray" style="margin-top:6px">메뉴에 [앱 설치] 대신 <b>[열기]</b>가 보이면 이미 설치된 것입니다. 앱스에서 <b>"'+shortOf(CODE)+'"</b>을 누르세요.</div>';
+      var w2=setInterval(function(){if(!fsheet.classList.contains('on')){clearInterval(w2);return}if(fEv){clearInterval(w2);showWelcome()}},500)}
+  },300)}
 }
 /* 크롬이 바로 설치 창을 못 띄웠을 때: 한 번 더 누르는 큰 단추 */
 function showBig(){
-  fbox.innerHTML=head()+'<div>아래 <b>[설치]</b>를 누르고, 나온 창에서 <b>[설치]</b>를 한 번 더 누르세요.</div><button class="big" id="fMake">설치</button><button class="sub" id="fX">닫기</button>';
+  fbox.innerHTML=instHead()+'<button class="big" id="fMake">앱 설치</button><div class="gray">누르면 나오는 창에서 <b>[설치]</b>를 누르세요.</div><button class="sub" id="fX">닫기</button>';
   fsheet.classList.add('on');
   document.getElementById('fX').onclick=closeSheet;
   document.getElementById('fMake').onclick=function(){closeSheet();if(!promptNow())showManual()};
@@ -190,7 +211,7 @@ function showBig(){
 /* 휴대폰이 설치 신호를 아직 안 줬을 때: 바로 할 수 있는 방법 */
 function showManual(){
   markPend();
-  fbox.innerHTML=head()+'<div>앱스·바탕화면에 <b>"'+shortOf(CODE)+'"</b> 아이콘을 만듭니다.</div><div style="margin-top:10px"><b>이렇게 누르세요</b>'+manualSteps()+'</div><div class="gray" style="margin-top:6px">메뉴에 [앱 설치] 대신 [열기]가 나오면 이미 설치된 것입니다. 앱스에서 아이콘을 찾아보세요.</div><button class="sub" id="fX">닫기</button>';
+  fbox.innerHTML=instHead()+'<div style="margin-top:10px"><b>이렇게 누르세요</b>'+manualSteps()+'</div><div class="gray" style="margin-top:6px">메뉴에 [앱 설치] 대신 <b>[열기]</b>가 보이면 이미 설치된 것입니다. 앱스에서 <b>"'+shortOf(CODE)+'"</b>을 누르세요.</div><button class="sub" id="fX">닫기</button>';
   fsheet.classList.add('on');document.getElementById('fX').onclick=closeSheet;
   if(!fEv){var w=setInterval(function(){if(fEv&&fsheet.classList.contains('on')){clearInterval(w);showBig()}if(!fsheet.classList.contains('on'))clearInterval(w)},400)}
 }
@@ -199,21 +220,20 @@ function showManual(){
 function iconFor(code){
   if(FAC[code])setActive(code);
   if(!standalone){
-    /* 지금 공장이고 설치 준비가 됐으면 바로 설치 창 */
     if(code===CODE&&promptNow())return;
-    /* 아니면 그 공장 주소로 새로 열어서(휴대폰이 그 공장 앱 정보를 새로 읽음) 설치 안내 */
     try{localStorage.setItem('fac_code',code)}catch(x){}
+    note(FAC[code][0]+ro(FAC[code][0])+' 앱을 설치합니다…');
     location.href='./?f='+code+'&new=1';return;
   }
-  /* 이미 설치된 앱 안: 인터넷 창에서 만들어야 함 */
-  var url=new URL('./?f='+code+'&new=1',location.href).href;
-  var h=head(code)+'<div><b>"'+shortOf(code)+'"</b> 아이콘은 <b>인터넷 창</b>에서 만들어집니다. 아래 단추를 누르면 '+(isIos?'사파리':isSam?'삼성 인터넷':'크롬')+'에 설치 화면이 열립니다. 거기서 <b>[설치]</b>를 누르세요.</div>';
-  if(isAnd){h+='<a class="big" style="display:block;text-align:center;text-decoration:none;line-height:56px" href="'+browserHref(url)+'">'+(isSam?'삼성 인터넷':'크롬')+'에서 열기</a>'}
-  else{h+='<a class="big" style="display:block;text-align:center;text-decoration:none;line-height:56px" href="'+url+'" target="_blank" rel="noopener">'+(isIos?'사파리':'인터넷 창')+'에서 열기</a>'}
-  h+='<div class="gray" style="margin-top:8px">열리지 않으면 [주소 복사] → 인터넷 앱(크롬·삼성 인터넷·사파리) 주소 칸에 붙여 넣기</div><div style="word-break:break-all;background:#f4f7fb;border-radius:10px;padding:8px 10px;font-size:14px;margin-top:6px">'+url+'</div><button class="sub" id="fCp">주소 복사</button><button class="sub" id="fX">닫기</button>';
+  /* 설치된 앱 안: 앱 설치는 인터넷 창에서 → 바로 인터넷 창을 엶 */
+  var url=new URL('./?f='+code+'&new=1',location.href).href,go=isAnd?browserHref(url):url;
+  var h=head(code)+'<div class="msg"><b>'+FAC[code][0]+'</b>'+ro(FAC[code][0])+' 앱을 설치합니다.</div><div>'+(isIos?'사파리':isSam?'삼성 인터넷':'크롬')+'에 설치 화면이 열립니다. 거기서 <b>[앱 설치]</b> → <b>[설치]</b>를 누르세요.</div>';
+  h+='<a class="big" style="display:block;text-align:center;text-decoration:none;line-height:56px" href="'+go+'"'+(isAnd?'':' target="_blank" rel="noopener"')+'>설치 화면 열기</a>';
+  h+='<div class="gray" style="margin-top:8px">열리지 않으면 [주소 복사] → 인터넷 앱(크롬·삼성 인터넷) 주소 칸에 붙여 넣기</div><div style="word-break:break-all;background:#f4f7fb;border-radius:10px;padding:8px 10px;font-size:14px;margin-top:6px">'+url+'</div><button class="sub" id="fCp">주소 복사</button><button class="sub" id="fX">닫기</button>';
   fbox.innerHTML=h;fsheet.classList.add('on');
   document.getElementById('fX').onclick=closeSheet;
   document.getElementById('fCp').onclick=function(){var b=this;try{navigator.clipboard.writeText(url).then(function(){b.textContent='복사했습니다 ✔'})}catch(e){}};
+  if(isAnd){try{location.href=go}catch(e){}}
 }
 
 /* ── 카톡 등으로 앱 주소 보내기 ── */
