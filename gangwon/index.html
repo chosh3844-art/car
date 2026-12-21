@@ -125,7 +125,7 @@ function isLocked(){var a=ls('act_fac');return standalone&&FAC[APPC]&&FAC[a]&&a!
 })();
 /* 인터넷 창으로 여는 연결(설치된 앱 안에서 쓰기) */
 function browserHref(url){
-  if(!isAnd)return url;
+  if(!isAnd||isSam)return url; /* 삼성 인터넷: 앱 밖 주소는 그냥 열면 삼성 인터넷 창으로 열림 */
   var pkg=isSam?'com.sec.android.app.sbrowser':'com.android.chrome';
   return 'intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme='+(/^http:/.test(url)?'http':'https')+';package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end';
 }
@@ -140,7 +140,7 @@ function showLocked(){
    +'<button class="lkbtn" id="lkUse" type="button">'+meF+ro(meF)+' 바꾸고 이 앱 쓰기</button>'
    +'<div class="g" style="margin-top:6px">누르면 <b>"'+now+'"</b> 앱이 쉬게 됩니다.</div>'
    +'<div class="lk"><b>'+now.replace(/ 배차$/,'')+'에서 계속 쓰려면</b><ol><li>앱스(앱 목록)에서 <b>"'+now+'"</b> 앱을 누르세요.</li><li>안 쓰는 <b>"'+me+'"</b> 앱은 앱스에서 길게 누른 뒤 <b>[삭제]</b>를 누르세요.</li></ol>'
-   +'<a class="lksub" href="'+browserHref(url)+'">"'+now+'" 앱이 없으면 여기를 눌러 설치</a></div>';
+   +'<a class="lksub" href="'+browserHref(url)+'"'+(isAnd&&!isSam?'':' target="_blank" rel="noopener"')+'>"'+now+'" 앱이 없으면 여기를 눌러 설치</a></div>';
   document.body.appendChild(d);
   document.getElementById('lkUse').onclick=function(){setActive(APPC);LOCKED=false;d.remove();fr.style.display='';loadApp();note(meF+ro(meF)+' 바꿨습니다. 이제 이 앱을 쓰면 됩니다.')};
 }
@@ -242,12 +242,13 @@ function iconFor(code){
   /* 설치된 앱 안: 앱 설치는 인터넷 창에서 → 바로 인터넷 창을 엶 */
   var url=new URL(BASE+code+'/?new=1',location.href).href,go=isAnd?browserHref(url):url;
   var h=head(code)+'<div class="msg"><b>'+FAC[code][0]+'</b>'+ro(FAC[code][0])+' 앱을 설치합니다.</div><div>'+(isIos?'사파리':isSam?'삼성 인터넷':'크롬')+'에 설치 화면이 열립니다. 거기서 <b>[앱 설치]</b> → <b>[설치]</b>를 누르세요.</div>';
-  h+='<a class="big" style="display:block;text-align:center;text-decoration:none;line-height:56px" href="'+go+'"'+(isAnd?'':' target="_blank" rel="noopener"')+'>설치 화면 열기</a>';
+  h+='<a class="big" style="display:block;text-align:center;text-decoration:none;line-height:56px" href="'+go+'"'+(isAnd&&!isSam?'':' target="_blank" rel="noopener"')+'>설치 화면 열기</a>';
   h+='<div class="gray" style="margin-top:8px">열리지 않으면 [주소 복사] → 인터넷 앱(크롬·삼성 인터넷) 주소 칸에 붙여 넣기</div><div style="word-break:break-all;background:#f4f7fb;border-radius:10px;padding:8px 10px;font-size:14px;margin-top:6px">'+url+'</div><button class="sub" id="fCp">주소 복사</button><button class="sub" id="fX">닫기</button>';
   fbox.innerHTML=h;fsheet.classList.add('on');
   document.getElementById('fX').onclick=closeSheet;
   document.getElementById('fCp').onclick=function(){var b=this;try{navigator.clipboard.writeText(url).then(function(){b.textContent='복사했습니다 ✔'})}catch(e){}};
-  if(isAnd){try{location.href=go}catch(e){}}
+  if(isAnd&&!isSam){try{location.href=go}catch(e){}}
+  else if(isSam){try{window.open(url,'_blank')}catch(e){}}
 }
 
 /* ── 카톡 등으로 앱 주소 보내기 ── */
