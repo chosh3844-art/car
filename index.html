@@ -26,6 +26,13 @@ html,body{margin:0;height:100%;background:#fff;font-family:"Apple SD Gothic Neo"
 #splash img{width:132px;height:132px;border-radius:30px;box-shadow:0 6px 20px rgba(0,60,140,.18)}
 #splash b{font-size:23px;color:#0b2f66;text-align:center;line-height:1.35;padding:0 24px;word-break:keep-all}
 #splash span{font-size:14px;color:#5b6878}
+#locked{position:fixed;inset:0;z-index:9;background:#fff;overflow:auto;padding:40px 22px;box-sizing:border-box;text-align:center;color:#1d2733}
+#locked img{width:96px;height:96px;border-radius:22px;filter:grayscale(1);opacity:.6}
+#locked h2{color:#c62828;font-size:22px;margin:18px 0 10px;word-break:keep-all}
+#locked p{font-size:16px;line-height:1.6;word-break:keep-all}
+#locked .lk{text-align:left;background:#f4f7fb;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.6;margin-top:16px}
+#locked ol{margin:8px 0 0;padding-left:20px}
+#locked li{margin-bottom:6px;word-break:keep-all}
 #splash.off{opacity:0;pointer-events:none}
 #bar{position:fixed;left:0;right:0;top:0;height:52px;padding-top:env(safe-area-inset-top);background:#fff;border-bottom:2px solid #0057b8;display:none;align-items:center;gap:10px;padding-left:12px;padding-right:8px;box-sizing:content-box;z-index:2}
 #bar img{width:34px;height:34px;border-radius:8px}
@@ -82,7 +89,31 @@ function hideSplash(){var w=Math.max(0,900-(Date.now()-t0));setTimeout(function(
 fr.addEventListener('load',hideSplash);setTimeout(hideSplash,7000);
 function loadApp(){fr.src=APP_URL+'?w=1'+(CODE?'&f='+CODE:'')+(standalone?'&app=1':'')}
 applyFactory(CODE);
-if(CODE){loadApp()}
+/* ── 한 휴대폰에 공장 앱은 하나만: 새 공장 앱을 설치하면 이전 공장 앱은 막음 ── */
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return ''}
+function setActive(c){if(FAC[c]){ls('act_fac',c);ls('pend_fac',null)}}
+function markPend(){if(FAC[CODE])ls('pend_fac',CODE)}
+var LOCKED=false;
+(function(){
+  if(!standalone||!FAC[CODE])return;
+  var sw=false;try{sw=sessionStorage.getItem('fac_switch')==='1';sessionStorage.removeItem('fac_switch')}catch(e){}
+  if(sw)return; /* 앱 안에서 [이 공장으로 바꾸기]로 잠깐 바꾼 것은 그대로 둠 */
+  var act=ls('act_fac'),opened=!!ls('opened_'+CODE);
+  if(!FAC[act]||ls('pend_fac')===CODE||!opened){setActive(CODE)}
+  else if(act!==CODE){LOCKED=true}
+  ls('opened_'+CODE,'1');
+})();
+function showLocked(){
+  var a=ls('act_fac'),me=shortOf(CODE),now=shortOf(a);
+  sp.style.display='none';fr.style.display='none';
+  var d=document.createElement('div');d.id='locked';
+  d.innerHTML='<img src="'+CODE+'/icon-192.png" alt=""><h2>이 앱은 더 이상 사용할 수 없습니다</h2>'
+   +'<p>이 휴대폰에는 <b>"'+now+'"</b> 앱이 새로 설치되어,<br><b>"'+me+'"</b> 앱은 사용이 막혔습니다.</p>'
+   +'<div class="lk"><b>이렇게 하세요</b><ol><li>앱스·바탕화면에서 <b>"'+now+'"</b> 아이콘을 눌러 사용하세요.</li><li>이 <b>"'+me+'"</b> 아이콘은 길게 누른 뒤 <b>[삭제]</b>(또는 [홈 화면에서 삭제])를 누르세요.</li><li>다시 '+(FAC[CODE]?FAC[CODE][0]:'')+'에서 쓰려면 담당자가 보낸 <b>'+(FAC[CODE]?FAC[CODE][0]:'')+' 링크·QR</b>로 다시 설치하세요.</li></ol></div>';
+  document.body.appendChild(d);
+}
+if(LOCKED){showLocked()}
+else if(CODE){loadApp()}
 else{
   /* 처음 연 휴대폰: 담당자가 정한 기본 공장으로 시작 */
   var started=false;function startOnce(){if(started)return;started=true;applyFactory(CODE);loadApp()}
@@ -94,7 +125,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch
 var FROM_LINK=/[?&]new=1/.test(location.search);
 if(FROM_LINK){try{history.replaceState(null,'',location.pathname+(CODE?'?f='+CODE:''))}catch(e){}}
 var firstTime=false;try{firstTime=!localStorage.getItem('inst_seen')}catch(e){}
-if(!standalone&&(FROM_LINK||firstTime)){try{localStorage.setItem('inst_seen','1')}catch(e){}setTimeout(function(){if(standalone)return;sp.style.display='none';showWelcome()},FROM_LINK?150:600)}
+if(!LOCKED&&!standalone&&(FROM_LINK||firstTime)){try{localStorage.setItem('inst_seen','1')}catch(e){}setTimeout(function(){if(standalone)return;sp.style.display='none';showWelcome()},FROM_LINK?150:600)}
 
 /* ── 설치 ── */
 var bar=document.getElementById('bar'),fsheet=document.getElementById('fsheet'),fbox=document.getElementById('fbox');
@@ -105,25 +136,26 @@ window.addEventListener('beforeinstallprompt',function(e){
 });
 document.getElementById('inst').addEventListener('click',function(){hideBar();if(!promptNow())showManual()});
 document.getElementById('close').addEventListener('click',function(){hideBar();try{localStorage.setItem('inst_closed','1')}catch(x){}});
-window.addEventListener('appinstalled',function(){fEv=null;hideBar();toApp({t:'instResult',ok:true,code:CODE});note('✔ 설치했습니다. 앱스·바탕화면에서 "'+shortOf(CODE)+'"를 누르세요.')});
+window.addEventListener('appinstalled',function(){setActive(CODE);fEv=null;hideBar();toApp({t:'instResult',ok:true,code:CODE});note('✔ 설치했습니다. 앱스·바탕화면에서 "'+shortOf(CODE)+'"를 누르세요.')});
 function note(t){var n=document.getElementById('note');n.textContent=t;n.style.display='block';clearTimeout(note.t);note.t=setTimeout(function(){n.style.display='none'},4500)}
 function closeSheet(){fsheet.classList.remove('on')}
 fsheet.addEventListener('click',function(e){if(e.target===fsheet)closeSheet()});
 function promptNow(){
-  var e=fEv;if(!e)return false;fEv=null;
+  var e=fEv;if(!e)return false;fEv=null;markPend();
   try{
     var pr=e.prompt();if(pr&&pr.catch)pr.catch(function(){fEv=e;showBig()});
-    e.userChoice.then(function(r){var ok=r&&r.outcome==='accepted';toApp({t:'instResult',ok:ok,code:CODE});if(ok)note('✔ 설치했습니다. 앱스·바탕화면에서 "'+shortOf(CODE)+'"를 누르세요.')});
+    e.userChoice.then(function(r){var ok=r&&r.outcome==='accepted';if(ok)setActive(CODE);toApp({t:'instResult',ok:ok,code:CODE});if(ok)note('✔ 설치했습니다. 앱스·바탕화면에서 "'+shortOf(CODE)+'"를 누르세요.')});
   }catch(x){fEv=e;return false}
   return true;
 }
 function manualSteps(){
   if(isIos)return '<ol><li>화면 아래(또는 위) <b>공유(□↑)</b>를 누릅니다</li><li><b>[홈 화면에 추가]</b> → <b>[추가]</b></li></ol>';
-  if(isSam)return '<ol><li>화면 아래 <b>메뉴(≡)</b>를 누릅니다</li><li><b>[현재 페이지 추가]</b> → <b>[홈 화면]</b> (주소 칸 옆 <b>설치(↓)</b> 단추가 보이면 그것을 눌러도 됩니다)</li></ol>';
+  if(isSam)return '<ol><li>맨 위 주소 칸 오른쪽의 <b>⬇ 단추(앱 설치)</b>를 누르고 <b>[설치]</b></li><li>⬇ 단추가 없으면: 아래 <b>메뉴(≡)</b> → <b>[현재 페이지 추가]</b> → <b>[홈 화면]</b></li></ol>';
   return '<ol><li>화면 오른쪽 위 <b>⋮</b>(점 3개)를 누릅니다</li><li><b>[앱 설치]</b> 또는 <b>[홈 화면에 추가]</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>를 누릅니다</li></ol>';
 }
 function head(){return '<h3><img src="'+(CODE?CODE+'/':'')+'icon-192.png" alt="">'+shortOf(CODE)+' 설치</h3>'}
 function showWelcome(){
+  markPend();
   var h=head()+'<div><b>'+(FAC[CODE]?FAC[CODE][0]:'하이트진로')+'</b> 업무용 차량 배차신청 앱입니다.<br>앱스·바탕화면에 아이콘을 만들어 두면 다음부터 한 번에 열립니다.</div>';
   if(fEv){h+='<button class="big" id="fMake">설치</button><div class="gray">누른 뒤 나온 창에서 <b>[설치]</b>를 한 번 더 누르면 끝입니다.</div>'}
   else{h+='<div style="margin-top:10px"><b>설치 방법</b>'+manualSteps()+'</div><div class="gray" id="fWait" style="margin-top:4px">잠시 뒤 이 자리에 <b>[설치]</b> 단추가 생기면 그것을 눌러도 됩니다.</div>'}
@@ -142,6 +174,7 @@ function showBig(){
 }
 /* 휴대폰이 설치 신호를 아직 안 줬을 때: 바로 할 수 있는 방법 */
 function showManual(){
+  markPend();
   fbox.innerHTML=head()+'<div>앱스·바탕화면에 <b>"'+shortOf(CODE)+'"</b> 아이콘을 만듭니다.</div><div style="margin-top:10px"><b>이렇게 누르세요</b>'+manualSteps()+'</div><div class="gray" style="margin-top:6px">메뉴에 [앱 설치] 대신 [열기]가 나오면 이미 설치된 것입니다. 앱스에서 아이콘을 찾아보세요.</div><button class="sub" id="fX">닫기</button>';
   fsheet.classList.add('on');document.getElementById('fX').onclick=closeSheet;
   if(!fEv){var w=setInterval(function(){if(fEv&&fsheet.classList.contains('on')){clearInterval(w);showBig()}if(!fsheet.classList.contains('on'))clearInterval(w)},400)}
@@ -149,8 +182,13 @@ function showManual(){
 
 /* ── [바탕화면 아이콘 만들기] ── */
 function iconFor(code){
-  if(code!==CODE){CODE=code;applyFactory(code)}
-  if(!standalone){if(!promptNow())showManual();return}
+  if(!standalone){
+    /* 지금 공장이고 설치 준비가 됐으면 바로 설치 창 */
+    if(code===CODE&&promptNow())return;
+    /* 아니면 그 공장 주소로 새로 열어서(휴대폰이 그 공장 앱 정보를 새로 읽음) 설치 안내 */
+    try{localStorage.setItem('fac_code',code)}catch(x){}
+    location.href='./?f='+code+'&new=1';return;
+  }
   /* 이미 설치된 앱 안: 인터넷 창에서 만들어야 함 */
   var url=new URL('./?f='+code+'&new=1',location.href).href;
   var h=head()+'<div><b>"'+shortOf(code)+'"</b> 아이콘은 <b>인터넷 창</b>에서 만들어집니다. 아래 단추를 누르면 '+(isIos?'사파리':isSam?'삼성 인터넷':'크롬')+'에 설치 화면이 열립니다. 거기서 <b>[설치]</b>를 누르세요.</div>';
@@ -174,9 +212,9 @@ function doShare(text,title){
 }
 
 /* ── 앱(아래 화면)에서 오는 요청 ── */
-var appWin=null,appOrigin='*',pendingReload=null;
+var appWin=null,appOrigin='*',pendingReload=null,pendingGo=null;
 function toApp(m){try{if(appWin)appWin.postMessage(m,appOrigin)}catch(x){}}
-function reloadApp(){if(pendingReload){clearTimeout(pendingReload);pendingReload=null}loadApp()}
+function reloadApp(){if(pendingReload){clearTimeout(pendingReload);pendingReload=null}if(pendingGo){var g=pendingGo;pendingGo=null;g();return}loadApp()}
 window.addEventListener('message',function(e){
   if(!F_ORIGIN.test(e.origin))return;
   var d=e.data;if(!d||typeof d!=='object')return;
@@ -185,13 +223,12 @@ window.addEventListener('message',function(e){
   if(d.t==='share'){doShare(String(d.text||''),String(d.title||''));return}
   if(d.t!=='fac'||!FAC[d.code])return;
   if(d.act==='icon'){iconFor(d.code);return}
-  /* [이 공장으로 바꾸기] */
-  var changed=d.code!==CODE;
-  CODE=d.code;try{if(!standalone)localStorage.setItem('fac_code',CODE);localStorage.removeItem('inst_closed')}catch(x){}
-  applyFactory(CODE);
-  try{history.replaceState(null,'',location.pathname+'?f='+CODE)}catch(x){}
-  note('이 앱을 '+FAC[CODE][0]+ro(FAC[CODE][0])+' 바꿨습니다');
-  if(changed){pendingReload=setTimeout(reloadApp,4000)}
+  /* [이 공장으로 바꾸기]: 그 공장 주소로 새로 엶 (앱 정보까지 그 공장으로) */
+  try{if(!standalone)localStorage.setItem('fac_code',d.code);localStorage.removeItem('inst_closed')}catch(x){}
+  if(d.code===CODE){note('지금 '+FAC[CODE][0]+' 앱입니다');return}
+  note(FAC[d.code][0]+ro(FAC[d.code][0])+' 바꾸는 중…');
+  var go=function(){if(standalone){try{sessionStorage.setItem('fac_switch','1')}catch(x){}}location.replace('./?f='+d.code)};
+  pendingGo=go;pendingReload=setTimeout(go,3000);
 });
 </script>
 </body>
