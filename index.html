@@ -31,6 +31,7 @@ html,body{margin:0;height:100%;background:#fff;font-family:"Apple SD Gothic Neo"
 #locked h2{color:#c62828;font-size:22px;margin:18px 0 10px;word-break:keep-all}
 #locked p{font-size:16px;line-height:1.6;word-break:keep-all}
 #locked .lk{text-align:left;background:#f4f7fb;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.6;margin-top:16px}
+#locked .lkbtn{display:block;margin-top:16px;background:#0057b8;color:#fff;text-decoration:none;border-radius:14px;padding:15px 12px;font-size:16px;font-weight:700}
 #locked ol{margin:8px 0 0;padding-left:20px}
 #locked li{margin-bottom:6px;word-break:keep-all}
 #splash.off{opacity:0;pointer-events:none}
@@ -93,25 +94,39 @@ applyFactory(CODE);
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return ''}
 function setActive(c){if(FAC[c]){ls('act_fac',c);ls('pend_fac',null)}}
 function markPend(){if(FAC[CODE])ls('pend_fac',CODE)}
-var LOCKED=false;
+var LOCKED=false,APPC=CODE;
+function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k)||'';if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}return ''}
+function isLocked(){var a=ls('act_fac');return standalone&&FAC[APPC]&&FAC[a]&&a!==APPC}
 (function(){
   if(!standalone||!FAC[CODE])return;
-  var sw=false;try{sw=sessionStorage.getItem('fac_switch')==='1';sessionStorage.removeItem('fac_switch')}catch(e){}
-  if(sw)return; /* 앱 안에서 [이 공장으로 바꾸기]로 잠깐 바꾼 것은 그대로 둠 */
-  var act=ls('act_fac'),opened=!!ls('opened_'+CODE);
-  if(!FAC[act]||ls('pend_fac')===CODE||!opened){setActive(CODE)}
-  else if(act!==CODE){LOCKED=true}
-  ls('opened_'+CODE,'1');
+  if(ss('fac_switch')==='1'){ss('fac_switch',null);APPC=FAC[ss('app_code')]?ss('app_code'):CODE} /* 앱 안에서 [이 공장으로 바꾸기]로 잠깐 바꾼 것 */
+  else{
+    ss('app_code',CODE);
+    var act=ls('act_fac'),opened=!!ls('opened_'+CODE);
+    if(!FAC[act]||ls('pend_fac')===CODE||!opened)setActive(CODE);
+    ls('opened_'+CODE,'1');
+  }
+  LOCKED=isLocked();
 })();
+/* 인터넷 창으로 여는 연결(설치된 앱 안에서 쓰기) */
+function browserHref(url){
+  if(!isAnd)return url;
+  var pkg=isSam?'com.sec.android.app.sbrowser':'com.android.chrome';
+  return 'intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme='+(/^http:/.test(url)?'http':'https')+';package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end';
+}
 function showLocked(){
-  var a=ls('act_fac'),me=shortOf(CODE),now=shortOf(a);
-  sp.style.display='none';fr.style.display='none';
+  if(document.getElementById('locked'))return;
+  var a=ls('act_fac'),me=shortOf(APPC),now=shortOf(a),url=new URL('./?f='+a+'&new=1',location.href).href;
+  try{fsheet.classList.remove('on')}catch(e){}
+  sp.style.display='none';fr.style.display='none';fr.src='about:blank';
   var d=document.createElement('div');d.id='locked';
-  d.innerHTML='<img src="'+CODE+'/icon-192.png" alt=""><h2>이 앱은 더 이상 사용할 수 없습니다</h2>'
-   +'<p>이 휴대폰에는 <b>"'+now+'"</b> 앱이 새로 설치되어,<br><b>"'+me+'"</b> 앱은 사용이 막혔습니다.</p>'
-   +'<div class="lk"><b>이렇게 하세요</b><ol><li>앱스·바탕화면에서 <b>"'+now+'"</b> 아이콘을 눌러 사용하세요.</li><li>이 <b>"'+me+'"</b> 아이콘은 길게 누른 뒤 <b>[삭제]</b>(또는 [홈 화면에서 삭제])를 누르세요.</li><li>다시 '+(FAC[CODE]?FAC[CODE][0]:'')+'에서 쓰려면 담당자가 보낸 <b>'+(FAC[CODE]?FAC[CODE][0]:'')+' 링크·QR</b>로 다시 설치하세요.</li></ol></div>';
+  d.innerHTML='<img src="'+APPC+'/icon-192.png" alt=""><h2>이 앱은 더 이상 사용할 수 없습니다</h2>'
+   +'<p>이 휴대폰은 <b>"'+now+'"</b> 앱으로 바뀌어,<br><b>"'+me+'"</b> 앱은 사용이 막혔습니다.</p>'
+   +'<div class="lk"><b>이렇게 하세요</b><ol><li>앱스·바탕화면에서 <b>"'+now+'"</b> 아이콘을 눌러 사용하세요.</li><li>이 <b>"'+me+'"</b> 아이콘은 길게 누른 뒤 <b>[삭제]</b>(또는 [홈 화면에서 삭제])를 누르세요.</li><li>다시 '+FAC[APPC][0]+'에서 쓰려면 담당자가 보낸 <b>'+FAC[APPC][0]+' 링크·QR</b>로 다시 설치하세요.</li></ol></div>'
+   +'<a class="lkbtn" href="'+browserHref(url)+'">"'+now+'" 아이콘이 없으면 여기를 눌러 만들기</a>';
   document.body.appendChild(d);
 }
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&!LOCKED&&isLocked()){LOCKED=true;showLocked()}});
 if(LOCKED){showLocked()}
 else if(CODE){loadApp()}
 else{
@@ -153,7 +168,7 @@ function manualSteps(){
   if(isSam)return '<ol><li>맨 위 주소 칸 오른쪽의 <b>⬇ 단추(앱 설치)</b>를 누르고 <b>[설치]</b></li><li>⬇ 단추가 없으면: 아래 <b>메뉴(≡)</b> → <b>[현재 페이지 추가]</b> → <b>[홈 화면]</b></li></ol>';
   return '<ol><li>화면 오른쪽 위 <b>⋮</b>(점 3개)를 누릅니다</li><li><b>[앱 설치]</b> 또는 <b>[홈 화면에 추가]</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>를 누릅니다</li></ol>';
 }
-function head(){return '<h3><img src="'+(CODE?CODE+'/':'')+'icon-192.png" alt="">'+shortOf(CODE)+' 설치</h3>'}
+function head(c){c=c||CODE;return '<h3><img src="'+(c?c+'/':'')+'icon-192.png" alt="">'+shortOf(c)+' 설치</h3>'}
 function showWelcome(){
   markPend();
   var h=head()+'<div><b>'+(FAC[CODE]?FAC[CODE][0]:'하이트진로')+'</b> 업무용 차량 배차신청 앱입니다.<br>앱스·바탕화면에 아이콘을 만들어 두면 다음부터 한 번에 열립니다.</div>';
@@ -182,6 +197,7 @@ function showManual(){
 
 /* ── [바탕화면 아이콘 만들기] ── */
 function iconFor(code){
+  if(FAC[code])setActive(code);
   if(!standalone){
     /* 지금 공장이고 설치 준비가 됐으면 바로 설치 창 */
     if(code===CODE&&promptNow())return;
@@ -191,9 +207,8 @@ function iconFor(code){
   }
   /* 이미 설치된 앱 안: 인터넷 창에서 만들어야 함 */
   var url=new URL('./?f='+code+'&new=1',location.href).href;
-  var h=head()+'<div><b>"'+shortOf(code)+'"</b> 아이콘은 <b>인터넷 창</b>에서 만들어집니다. 아래 단추를 누르면 '+(isIos?'사파리':isSam?'삼성 인터넷':'크롬')+'에 설치 화면이 열립니다. 거기서 <b>[설치]</b>를 누르세요.</div>';
-  if(isAnd){var pkg=isSam?'com.sec.android.app.sbrowser':'com.android.chrome';
-    h+='<a class="big" style="display:block;text-align:center;text-decoration:none;line-height:56px" href="intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package='+pkg+';S.browser_fallback_url='+encodeURIComponent(url)+';end">'+(isSam?'삼성 인터넷':'크롬')+'에서 열기</a>'}
+  var h=head(code)+'<div><b>"'+shortOf(code)+'"</b> 아이콘은 <b>인터넷 창</b>에서 만들어집니다. 아래 단추를 누르면 '+(isIos?'사파리':isSam?'삼성 인터넷':'크롬')+'에 설치 화면이 열립니다. 거기서 <b>[설치]</b>를 누르세요.</div>';
+  if(isAnd){h+='<a class="big" style="display:block;text-align:center;text-decoration:none;line-height:56px" href="'+browserHref(url)+'">'+(isSam?'삼성 인터넷':'크롬')+'에서 열기</a>'}
   else{h+='<a class="big" style="display:block;text-align:center;text-decoration:none;line-height:56px" href="'+url+'" target="_blank" rel="noopener">'+(isIos?'사파리':'인터넷 창')+'에서 열기</a>'}
   h+='<div class="gray" style="margin-top:8px">열리지 않으면 [주소 복사] → 인터넷 앱(크롬·삼성 인터넷·사파리) 주소 칸에 붙여 넣기</div><div style="word-break:break-all;background:#f4f7fb;border-radius:10px;padding:8px 10px;font-size:14px;margin-top:6px">'+url+'</div><button class="sub" id="fCp">주소 복사</button><button class="sub" id="fX">닫기</button>';
   fbox.innerHTML=h;fsheet.classList.add('on');
