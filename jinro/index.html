@@ -42,6 +42,9 @@ html,body{margin:0;height:100%;background:#fff;font-family:"Apple SD Gothic Neo"
 #locked p{font-size:16px;line-height:1.6;word-break:keep-all}
 #locked .lk{text-align:left;background:#f4f7fb;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.6;margin-top:16px}
 #locked .lkbtn{display:block;margin-top:16px;background:#0057b8;color:#fff;text-decoration:none;border-radius:14px;padding:15px 12px;font-size:16px;font-weight:700}
+#locked button.lkbtn{width:100%;border:0;font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+#locked .g{color:#5b6878;font-size:14px}
+#locked .lksub{display:block;margin-top:12px;text-align:center;color:#0057b8;font-weight:700;text-decoration:underline}
 #locked ol{margin:8px 0 0;padding-left:20px}
 #locked li{margin-bottom:6px;word-break:keep-all}
 #splash.off{opacity:0;pointer-events:none}
@@ -128,15 +131,18 @@ function browserHref(url){
 }
 function showLocked(){
   if(document.getElementById('locked'))return;
-  var a=ls('act_fac'),me=shortOf(APPC),now=shortOf(a),url=new URL(BASE+a+'/?new=1',location.href).href;
+  var a=ls('act_fac'),me=shortOf(APPC),now=shortOf(a),meF=FAC[APPC][0],url=new URL(BASE+a+'/?new=1',location.href).href;
   try{fsheet.classList.remove('on')}catch(e){}
   sp.style.display='none';fr.style.display='none';fr.src='about:blank';
   var d=document.createElement('div');d.id='locked';
-  d.innerHTML='<img src="'+BASE+APPC+'/icon-192.png" alt=""><h2>이 앱은 더 이상 사용할 수 없습니다</h2>'
-   +'<p>이 휴대폰은 <b>"'+now+'"</b> 앱으로 바뀌어,<br><b>"'+me+'"</b> 앱은 사용이 막혔습니다.</p>'
-   +'<div class="lk"><b>이렇게 하세요</b><ol><li>앱스(앱 목록)에서 <b>"'+now+'"</b> 앱을 눌러 사용하세요.</li><li>이 <b>"'+me+'"</b> 앱은 앱스에서 길게 누른 뒤 <b>[삭제]</b>(또는 [설치 삭제])를 누르세요.</li><li>다시 '+FAC[APPC][0]+'에서 쓰려면 담당자가 보낸 <b>'+FAC[APPC][0]+' 링크·QR</b>로 다시 설치하세요.</li></ol></div>'
-   +'<a class="lkbtn" href="'+browserHref(url)+'">"'+now+'" 앱이 없으면 여기를 눌러 설치</a>';
+  d.innerHTML='<img src="'+BASE+APPC+'/icon-192.png" alt=""><h2>지금은 다른 공장 앱을 쓰고 있습니다</h2>'
+   +'<p>이 휴대폰은 지금 <b>"'+now+'"</b> 앱을 쓰고 있어서<br><b>"'+me+'"</b> 앱은 쉬고 있습니다.<br><span class="g">한 휴대폰에서는 공장 앱 하나만 쓸 수 있습니다.</span></p>'
+   +'<button class="lkbtn" id="lkUse" type="button">'+meF+ro(meF)+' 바꾸고 이 앱 쓰기</button>'
+   +'<div class="g" style="margin-top:6px">누르면 <b>"'+now+'"</b> 앱이 쉬게 됩니다.</div>'
+   +'<div class="lk"><b>'+now.replace(/ 배차$/,'')+'에서 계속 쓰려면</b><ol><li>앱스(앱 목록)에서 <b>"'+now+'"</b> 앱을 누르세요.</li><li>안 쓰는 <b>"'+me+'"</b> 앱은 앱스에서 길게 누른 뒤 <b>[삭제]</b>를 누르세요.</li></ol>'
+   +'<a class="lksub" href="'+browserHref(url)+'">"'+now+'" 앱이 없으면 여기를 눌러 설치</a></div>';
   document.body.appendChild(d);
+  document.getElementById('lkUse').onclick=function(){setActive(APPC);LOCKED=false;d.remove();fr.style.display='';loadApp();note(meF+ro(meF)+' 바꿨습니다. 이제 이 앱을 쓰면 됩니다.')};
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&!LOCKED&&isLocked()){LOCKED=true;showLocked()}});
 if(LOCKED){showLocked()}
