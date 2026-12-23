@@ -70,6 +70,14 @@ body.withbar iframe{top:calc(54px + env(safe-area-inset-top));height:calc(100% -
 #fWait{text-align:center;padding:16px 0 6px}#fWait b{display:block;font-size:17px;color:#0b2f66}
 #fWait .spin{width:34px;height:34px;margin:0 auto 10px;border:4px solid #d6e4f5;border-top-color:#0057b8;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 #fsheet .tip2{background:#fff8d6;border:2px solid #f0c000;border-radius:12px;padding:12px 14px;margin:6px 0 4px;font-size:16px}#fsheet .tip2 b{color:#5a4300}#fsheet .tip2 ol{margin:6px 0 0;padding-left:20px}#fsheet .tip2 li{margin-bottom:6px}
+#exitDlg{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:24px}
+#exitDlg.on{display:flex}
+#exitDlg .ex-box{background:#fff;border-radius:22px;width:100%;max-width:360px;padding:30px 20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center}
+#exitDlg .ex-t{font-size:21px;font-weight:800;color:#111;margin-bottom:24px}
+#exitDlg .ex-b{display:flex;gap:10px}
+#exitDlg button{flex:1;height:56px;border-radius:14px;font:inherit;font-size:19px;font-weight:800;cursor:pointer}
+#exNo{background:#fff;color:#1f3a68;border:2px solid #1f3a68}
+#exYes{background:#1f3a68;color:#fff;border:0}
 #fsheet .gray{color:#5b6878;font-size:14px}
 #note{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:8;background:#16202b;color:#fff;border-radius:12px;padding:12px 14px;font-size:15px;display:none;text-align:center}
 @media (prefers-reduced-motion:reduce){#splash{transition:none}}
@@ -280,6 +288,7 @@ window.addEventListener('message',function(e){
   var d=e.data;if(!d||typeof d!=='object')return;
   if(d.t==='ping'){appWin=e.source;appOrigin=e.origin;try{e.source.postMessage({t:'pong',v:4,root:true,standalone:standalone,code:CODE||'',ready:!!fEv},e.origin)}catch(x){}return}
   if(d.t==='saved'){if(pendingReload)reloadApp();return}
+  if(d.t==='backDone'){if(window.backReply)backReply(!!d.handled);return}
   if(d.t==='share'){doShare(String(d.text||''),String(d.title||''));return}
   if(d.t!=='fac'||!FAC[d.code])return;
   if(d.act==='icon'){iconFor(d.code);return}
@@ -290,6 +299,45 @@ window.addEventListener('message',function(e){
   var go=function(){if(standalone){try{sessionStorage.setItem('fac_switch','1')}catch(x){}}location.replace(BASE+d.code+'/')};
   pendingGo=go;pendingReload=setTimeout(go,3000);
 });
+</script>
+<div id="exitDlg" role="dialog" aria-modal="true"><div class="ex-box"><div class="ex-t">앱을 종료하시겠습니까?</div><div class="ex-b"><button id="exNo" type="button">취소</button><button id="exYes" type="button">종료</button></div></div></div>
+<script>
+/* ── 뒤로 가기: 열린 창 닫기 → 첫 화면 → "앱을 종료하시겠습니까?" ── */
+(function(){
+  if(!standalone)return;
+  var dlg=document.getElementById('exitDlg'),exiting=false,waitT=null;
+  var armed=false;
+  function arm(){if(armed)return;try{history.pushState({exitGuard:1},'',location.href);armed=true}catch(e){}}
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&!exiting)arm()});
+  arm();
+  window.backReply=function(handled){if(!waitT)return;clearTimeout(waitT);waitT=null;if(handled)arm();else showExit()};
+  function showExit(){dlg.classList.add('on')}
+  function hideExit(){dlg.classList.remove('on')}
+  window.addEventListener('popstate',function(){
+    armed=false;
+    if(exiting)return;
+    if(dlg.classList.contains('on')){hideExit();arm();return}
+    var fs=document.getElementById('fsheet');
+    if(fs&&fs.classList.contains('on')){fs.classList.remove('on');arm();return}
+    if(appWin&&!LOCKED){
+      try{appWin.postMessage({t:'back'},appOrigin)}catch(e){}
+      waitT=setTimeout(function(){waitT=null;showExit()},400);
+    }else showExit();
+  });
+  document.getElementById('exNo').onclick=function(){hideExit();arm()};
+  document.getElementById('exYes').onclick=function(){
+    hideExit();
+    if(isIos){arm();note('아이폰은 화면 맨 아래를 위로 밀어 올리면 앱에서 나갑니다.');return}
+    exiting=true;
+    try{window.close()}catch(e){}            /* ① 되는 휴대폰은 바로 닫힘 */
+    setTimeout(function(){
+      if(document.hidden)return;
+      if(isAnd){try{location.href='intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.HOME;launchFlags=0x10000000;end'}catch(e){}}  /* ② 휴대폰 홈 화면으로 */
+      else{try{var n=history.length-1;if(n>0)history.go(-n)}catch(e){}}
+    },120);
+    setTimeout(function(){exiting=false;if(document.hidden)return;arm();note('휴대폰 홈 버튼(가운데)을 누르면 앱이 닫힙니다.')},2000);
+  };
+})();
 </script>
 </body>
 </html>
