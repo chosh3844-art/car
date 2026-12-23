@@ -2489,7 +2489,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.23-93';
+var APP_VER = '12.23-94';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -5405,7 +5405,7 @@ function cropSampleTo(c, qq) {
   var side = 0; for (var i = 0; i < 4; i++) side = Math.max(side, Math.hypot(qq[(i + 1) % 4].x - qq[i].x, qq[(i + 1) % 4].y - qq[i].y));
   var dims = quadSize(qq, Math.round(clampi(side, 900, 2400)));
   var out = dataToCanvas(warpQuadData(pixels(c), c.width, c.height, qq, dims.w, dims.h), dims.w, dims.h);
-  S.smPhoto = out.toDataURL('image/jpeg', 0.95);
+  S.smPhoto = out.toDataURL('image/jpeg', 0.9);   // 0.95 → 0.9 : 보내는 크기 약 3분의 1 줄임 (비교 정확도는 같음)
   S.smOrig = { c: c, q: qq.map(function (p) { return { x: p.x, y: p.y }; }), photo: S.smPhoto };
   showSmPhoto();
   setTimeout(function () { try { $('smPhoto').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { } }, 60);   // 잘린 사진이 바로 보이게
@@ -5467,6 +5467,7 @@ async function saveSample() {
       r = await run('saveSample', S.token, d, S.smPhoto);
     }
     if (S.smEdit && S.smPhoto) { delete S.imgCache[S.smEdit.photoId]; delete S.sampleQuad[S.smEdit.id]; delete S.hist[S.smEdit.id]; }
+    busy(true, '저장 확인 중…');
     S.admSamples = await run('adminSamples', S.token);
     // 바코드·제외 구역이 구글 시트에 그대로 저장되었는지 확인
     var svId = (r && r.id) || d.id;
@@ -5474,6 +5475,7 @@ async function saveSample() {
     var sv = findSv();
     if (S.smProd && sv && !isProdSample(sv)) {   // 구분이 다르게 저장된 경우 → 「기타 + 제품견본 표시」로 다시 저장
       psFallback = true; d.id = sv.id; d.type = '기타'; d.note = noteFor(codesOf(sv).length ? [] : smCodes);
+      busy(true, '저장 확인 중… (제품 구분 맞추기)');
       await run('saveSample', S.token, d, null);
       S.admSamples = await run('adminSamples', S.token); sv = findSv();
     }
@@ -5481,12 +5483,14 @@ async function saveSample() {
     if (sv && !same(codesOf(sv), smCodes)) {
       // 시트 「바코드」 칸에 저장되지 않으면 비고 칸에 함께 저장 (사진은 다시 보내지 않음)
       d.id = sv.id; d.note = noteFor(smCodes);
+      busy(true, '저장 확인 중… (바코드 맞추기)');
       await run('saveSample', S.token, d, null);
       S.admSamples = await run('adminSamples', S.token); sv = findSv();
     }
     metaFrom(S.admSamples);
     if (sv && (smCodes.length || (S.smExcl || []).length) && (!same(codesOf(sv), smCodes) || noteExcl(sv.note).length !== (S.smExcl || []).length)) r = r || {}, r.warning = (r.warning ? r.warning + '\n' : '') + '바코드 또는 제외 구역이 구글 시트에 저장되지 않았습니다. 비고 내용을 줄여 다시 저장해 주세요.';
-    await refreshSamples();
+    // 검사용 견본 목록은 기다리지 않고 뒤에서 새로 받음 (받으면 화면이 저절로 바뀜)
+    refreshSamples().then(function () { renderTypeGrid(); try { renderPchkCnt(); } catch (e) { } });
     renderTypeGrid();
     if ((S.admPick && S.admPick !== d.product) || (S.admWord && S.admWord !== firstWord(d.product))) { S.admPick = ''; S.admWord = ''; $('admSearch').value = ''; }
     renderAdmin();
