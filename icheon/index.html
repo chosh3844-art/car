@@ -148,8 +148,9 @@ function showLocked(){
    +'<p>이 휴대폰은 지금 <b>"'+now+'"</b> 앱을 쓰고 있어서<br><b>"'+me+'"</b> 앱은 쉬고 있습니다.<br><span class="g">한 휴대폰에서는 공장 앱 하나만 쓸 수 있습니다.</span></p>'
    +'<button class="lkbtn" id="lkUse" type="button">'+meF+ro(meF)+' 바꾸고 이 앱 쓰기</button>'
    +'<div class="g" style="margin-top:6px">누르면 <b>"'+now+'"</b> 앱이 쉬게 됩니다.</div>'
-   +'<div class="lk"><b>'+now.replace(/ 배차$/,'')+'에서 계속 쓰려면</b><ol><li>앱스(앱 목록)에서 <b>"'+now+'"</b> 앱을 누르세요.</li><li>안 쓰는 <b>"'+me+'"</b> 앱은 앱스에서 길게 누른 뒤 <b>[삭제]</b>를 누르세요.</li></ol>'
-   +'<a class="lksub" href="'+browserHref(url)+'"'+(isAnd&&!isSam?'':' target="_blank" rel="noopener"')+'>"'+now+'" 앱이 없으면 여기를 눌러 설치</a></div>';
+   +(isIos?'<div class="lk"><b>'+now.replace(/ 배차$/,'')+'에서 계속 쓰려면</b><ol><li>홈 화면에서 <b>"'+now+'"</b> 아이콘을 누르세요.</li><li>안 쓰는 <b>"'+me+'"</b> 아이콘은 홈 화면에서 길게 눌러 <b>[앱 제거]</b> → <b>[홈 화면에서 제거]</b>를 누르세요.</li><li><b>"'+now+'"</b> 아이콘이 없으면 사파리에서 아래 주소를 열고 공유(□↑) → <b>[홈 화면에 추가]</b>를 누르세요.<br><span style="word-break:break-all;color:#0057b8">'+url+'</span></li></ol></div>'
+   :'<div class="lk"><b>'+now.replace(/ 배차$/,'')+'에서 계속 쓰려면</b><ol><li>앱스(앱 목록)에서 <b>"'+now+'"</b> 앱을 누르세요.</li><li>안 쓰는 <b>"'+me+'"</b> 앱은 앱스에서 길게 누른 뒤 <b>[삭제]</b>를 누르세요.</li></ol>'
+   +'<a class="lksub" href="'+browserHref(url)+'"'+(isAnd&&!isSam?'':' target="_blank" rel="noopener"')+'>"'+now+'" 앱이 없으면 여기를 눌러 설치</a></div>');
   document.body.appendChild(d);
   document.getElementById('lkUse').onclick=function(){setActive(APPC);LOCKED=false;d.remove();fr.style.display='';loadApp();note(meF+ro(meF)+' 바꿨습니다. 이제 이 앱을 쓰면 됩니다.')};
 }
@@ -182,6 +183,16 @@ document.getElementById('inst').addEventListener('click',function(){hideBar();if
 document.getElementById('close').addEventListener('click',function(){hideBar();try{localStorage.setItem('inst_closed','1')}catch(x){}});
 window.addEventListener('appinstalled',function(){setActive(CODE);fEv=null;hideBar();toApp({t:'instResult',ok:true,code:CODE});note('✔ 설치했습니다. 앱스(앱 목록)에서 "'+shortOf(CODE)+'"을 누르세요.')});
 function note(t){var n=document.getElementById('note');n.textContent=t;n.style.display='block';clearTimeout(note.t);note.t=setTimeout(function(){n.style.display='none'},4500)}
+/* 화면 켜 두기 (관리자 알람 기다릴 때) */
+var wantWake=false,wakeLk=null;
+function wakeReply(ok){try{if(appWin)appWin.postMessage({t:'wakeState',want:wantWake,ok:ok},appOrigin)}catch(e){}}
+function applyWake(){
+  if(!wantWake){if(wakeLk){try{wakeLk.release()}catch(e){}wakeLk=null}wakeReply(true);return}
+  if(!('wakeLock' in navigator)){wakeReply(false);return}
+  if(wakeLk||document.visibilityState!=='visible')return;
+  navigator.wakeLock.request('screen').then(function(l){wakeLk=l;l.addEventListener('release',function(){wakeLk=null});wakeReply(true)}).catch(function(){wakeReply(document.visibilityState!=='visible')});
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&wantWake)applyWake()});
 function closeSheet(){fsheet.classList.remove('on')}
 fsheet.addEventListener('click',function(e){if(e.target===fsheet)closeSheet()});
 function promptNow(){
@@ -193,7 +204,7 @@ function promptNow(){
   return true;
 }
 function manualSteps(){
-  if(isIos)return '<ol><li>화면 아래(또는 위) <b>공유(□↑)</b>를 누릅니다</li><li><b>[홈 화면에 추가]</b> → <b>[추가]</b></li></ol>';
+  if(isIos)return '<ol><li>사파리 화면 아래쪽 <b>공유 단추(□↑, 네모에 위쪽 화살표)</b>를 누릅니다.<br><span style="color:#5b6878">안 보이면 주소창 옆 <b>⋯</b> → <b>[공유]</b></span></li><li>목록을 위로 올려 <b>[홈 화면에 추가]</b>를 누릅니다</li><li>오른쪽 위 <b>[추가]</b>를 누르면 홈 화면에 <b>"'+shortOf(CODE)+'"</b> 아이콘이 생깁니다</li></ol>';
   if(isSam)return '<ol><li>맨 위 주소 칸 오른쪽의 <b>⬇ 단추(앱 설치)</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>를 누릅니다</li></ol>';
   return '<ol><li>화면 오른쪽 위 <b>⋮</b>(점 3개)를 누릅니다</li><li><b>[앱 설치]</b>를 누릅니다</li><li>나온 창에서 <b>[설치]</b>를 누릅니다</li></ol>';
 }
@@ -201,7 +212,7 @@ function head(c){c=c||CODE;return '<h3><img src="'+BASE+c+'/icon-192.png" alt=""
 function instHead(){
   var prev=ls('act_fac');if(prev===CODE)prev=ls('prev_fac');var fn=FAC[CODE]?FAC[CODE][0]:'하이트진로';
   var h=head()+'<div class="msg"><b>'+fn+'</b>'+ro(fn)+' 앱을 설치합니다.</div>';
-  if(FAC[prev]&&prev!==CODE){var a=FAC[prev][0].replace(/^하이트진로\s*/,''),b=fn.replace(/^하이트진로\s*/,'');h+='<div class="warn">'+a+'에서 '+b+ro(b)+' 공장이 바뀌었습니다.<br>설치하면 예전 <b>"'+shortOf(prev)+'"</b> 앱은 쓸 수 없습니다.</div>'}
+  if(FAC[prev]&&prev!==CODE){var a=FAC[prev][0].replace(/^하이트진로\s*/,''),b=fn.replace(/^하이트진로\s*/,'');h+='<div class="warn">'+a+'에서 '+b+ro(b)+' 공장이 바뀌었습니다.<br>'+(isIos?'설치한 뒤 예전 <b>"'+shortOf(prev)+'"</b> 아이콘은 홈 화면에서 길게 눌러 <b>[앱 제거]</b> → <b>[홈 화면에서 제거]</b>를 눌러 지워 주세요.':'설치하면 예전 <b>"'+shortOf(prev)+'"</b> 앱은 쓸 수 없습니다.')+'</div>'}
   return h;
 }
 var waitT=null;
@@ -218,7 +229,10 @@ function showWelcome(){
   }else if(fEv){
     h+='<button class="big" id="fMake">앱 설치</button><div class="gray">누르면 나오는 창에서 <b>[설치]</b>를 누르면 끝입니다. 앱스(앱 목록)에 <b>"'+shortOf(CODE)+'"</b> 앱이 생깁니다.</div>';
   }else if(isIos){
-    h+='<div style="margin-top:10px"><b>설치 방법</b>'+manualSteps()+'</div>';
+    if(/CriOS|FxiOS|EdgiOS|NAVER|DaumApps|KAKAOTALK|Instagram|FBAN|Line\//i.test(UA)){
+      h+='<div class="tip2"><b>사파리로 열어 주세요</b><ol><li>아래 <b>[주소 복사]</b>를 누릅니다</li><li><b>사파리</b>를 열고 주소 칸을 길게 눌러 <b>[붙여넣기 및 이동]</b>을 누릅니다</li><li>열린 화면에서 아래 순서대로 홈 화면에 추가합니다</li></ol><button class="sub" id="fCpI" type="button">주소 복사</button></div>';
+    }
+    h+='<div style="margin-top:10px"><b>설치 방법 (아이폰)</b>'+manualSteps()+'</div>';
   }else{
     h+='<div id="fWait"><div class="spin"></div><b>설치 준비 중입니다…</b><div class="gray">잠시만 기다리면 [앱 설치] 단추가 나옵니다.</div></div>';
   }
@@ -226,6 +240,7 @@ function showWelcome(){
   fbox.innerHTML=h;fsheet.classList.add('on');
   document.getElementById('fX').onclick=closeSheet;
   var b=document.getElementById('fMake');if(b)b.onclick=function(){closeSheet();if(!promptNow())showManual()};
+  var ci=document.getElementById('fCpI');if(ci)ci.onclick=function(){var u=new URL('./?new=1',location.href).href;try{navigator.clipboard.writeText(u).then(function(){ci.textContent='복사했습니다 ✔'})}catch(e){}};
   if(!fEv&&!isIos){var t0w=FROM_APP?0:Date.now();waitT=setInterval(function(){
     if(!fsheet.classList.contains('on')){clearInterval(waitT);waitT=null;return}
     if(fEv){clearInterval(waitT);waitT=null;showWelcome();return}
@@ -256,6 +271,16 @@ function iconFor(code){
     try{localStorage.setItem('fac_code',code)}catch(x){}
     note(FAC[code][0]+ro(FAC[code][0])+' 앱을 설치합니다…');
     location.href=BASE+code+'/?new=1';return;
+  }
+  if(isIos){
+    var uI=new URL(BASE+code+'/?new=1',location.href).href;
+    var hI=head(code)+'<div class="msg"><b>'+FAC[code][0]+'</b>'+ro(FAC[code][0])+' 앱을 설치합니다.</div>'
+      +'<div class="tip2"><b>아이폰 설치 순서</b><ol><li>아래 <b>[주소 복사]</b>를 누릅니다</li><li>이 앱을 닫고 <b>사파리</b>를 엽니다</li><li>주소 칸을 길게 눌러 <b>[붙여넣기 및 이동]</b>을 누릅니다</li><li>공유(□↑) → <b>[홈 화면에 추가]</b> → <b>[추가]</b>를 누릅니다</li><li>지금 이 <b>"'+shortOf(APPC)+'"</b> 아이콘은 홈 화면에서 길게 눌러 <b>[앱 제거]</b>로 지웁니다</li></ol></div>'
+      +'<div style="word-break:break-all;background:#f4f7fb;border-radius:10px;padding:8px 10px;font-size:14px;margin-top:6px">'+uI+'</div><button class="big" id="fCp" type="button">주소 복사</button><button class="sub" id="fX">닫기</button>';
+    fbox.innerHTML=hI;fsheet.classList.add('on');
+    document.getElementById('fX').onclick=closeSheet;
+    document.getElementById('fCp').onclick=function(){var b=this;try{navigator.clipboard.writeText(uI).then(function(){b.textContent='복사했습니다 ✔ 이제 사파리를 여세요'})}catch(e){}};
+    return;
   }
   /* 설치된 앱 안: 앱 설치는 인터넷 창에서 → 바로 인터넷 창을 엶 */
   var url=new URL(BASE+code+'/?new=1&from=app',location.href).href,go=isAnd?browserHref(url):url;
@@ -289,6 +314,7 @@ window.addEventListener('message',function(e){
   if(d.t==='ping'){appWin=e.source;appOrigin=e.origin;try{e.source.postMessage({t:'pong',v:4,root:true,standalone:standalone,code:CODE||'',ready:!!fEv},e.origin)}catch(x){}return}
   if(d.t==='saved'){if(pendingReload)reloadApp();return}
   if(d.t==='backDone'){if(window.backReply)backReply(!!d.handled);return}
+  if(d.t==='wake'){wantWake=!!d.on;applyWake();return}
   if(d.t==='share'){doShare(String(d.text||''),String(d.title||''));return}
   if(d.t!=='fac'||!FAC[d.code])return;
   if(d.act==='icon'){iconFor(d.code);return}
