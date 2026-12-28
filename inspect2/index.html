@@ -610,6 +610,7 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
         <button class="btn sky sm" onclick="openScanCam()">📷 스캔 촬영 (자동)</button>
         <button class="btn line sm" onclick="pickSamplePhoto(false)">🖼 앨범·파일에서 고르기</button>
       </div>
+      <button class="btn line nativeOnly" style="display:none;margin-top:8px" onclick="openScanCam(true)">✂ 앱 카메라로 찍기 <span style="font-weight:400;font-size:13px">(모서리가 둥글거나 잘린 자재)</span></button>
       <div class="cmp sample" style="margin-top:10px"><div class="box" id="smPhoto"><span class="hint">사진 없음</span></div></div>
       <button class="btn line" id="smCropBtn" onclick="cropSamplePhoto()" style="display:none">✂ 견본 테두리 다시 맞추기</button>
       <div class="msg info" id="smPhHint">자동 비교가 정확하려면 <b>견본 사진에 견본만 꽉 차게</b> 나와야 합니다. 바탕이 같이 찍혔으면 [견본 테두리 다시 맞추기]를 눌러 주세요.</div>
@@ -2519,7 +2520,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.28-96';
+var APP_VER = '12.28-97';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -2528,7 +2529,8 @@ async function openCam(id) {
   if (!s) return;
   if (!s.photoId) { toast('이 제품은 한도견본 사진이 없어 비교할 수 없습니다.\n관리자에게 견본 사진 등록을 요청해 주세요.', 4500); return; }
   S.sel = s; S.type = s.type;
-  if (NATIVE) {   // 휴대폰 앱 : 구글 문서 스캔으로 찍기 (모서리 자동 맞춤)
+  var shaped = false; try { shaped = !!sampleMeta(s).s; } catch (eS) { }
+  if (NATIVE && !shaped) {   // 휴대폰 앱 : 구글 문서 스캔으로 찍기 (모서리 자동 맞춤). 견본 윤곽(둥근 모서리)이 있는 자재는 앱 안 카메라로
     var im1 = await nativeShot('입고품 촬영');
     if (im1) { S.forceDiff = false; usePhoto(im1, { full: 1 }); }
     return;
@@ -2616,8 +2618,9 @@ async function startCam(statusText) {
   }
 }
 /* ---------- 한도견본 스캔 촬영 (vFlat 방식 : 테두리 자동 찾기 → 가만히 있으면 자동 촬영 → 반듯하게 펴기) ---------- */
-async function openScanCam() {
-  if (NATIVE) { var im0 = await nativeShot('견본 스캔'); if (im0) scanShot(im0, { full: 1 }); return; }
+async function openScanCam(inApp) {
+  // 휴대폰 설치 앱 : 보통은 구글 문서 스캔. 모서리가 둥글거나 잘린 자재는 구글 화면이 네모로만 잡으므로 앱 안 카메라(모양 찾기)로
+  if (NATIVE && !inApp) { var im0 = await nativeShot('견본 스캔'); if (im0) scanShot(im0, { full: 1 }); return; }
   $('cam').style.display = 'block'; navPush();
   document.body.style.overflow = 'hidden';
   $('camTitle').textContent = (S.smProd ? '제품' : '포장자재') + ' 사진 스캔 촬영';
@@ -5259,6 +5262,8 @@ var BROWSER = IOS ? '사파리' : '크롬';
 function isStandalone() { try { return !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)); } catch (e) { return false; } }
 /* ---------- 휴대폰 설치 앱(안드로이드) : 구글 문서 스캔 ---------- */
 var NATIVE = !!(window.InspectNative && typeof InspectNative.scan === 'function');
+if (NATIVE) document.addEventListener('DOMContentLoaded', function () { document.querySelectorAll('.nativeOnly').forEach(function (e) { e.style.display = ''; }); });
+try { if (NATIVE && document.readyState !== 'loading') document.querySelectorAll('.nativeOnly').forEach(function (e) { e.style.display = ''; }); } catch (eN) { }
 /* ---------- 손떨림(흔들림) 확인 ----------
    글자·선 가장자리가 몇 픽셀에 걸쳐 번졌는지를 가로·세로로 잼 (긴 쪽 1,800픽셀 기준).
    시험 사진 기준 : 선명 2.5 안팎, 보통 3.0~3.4, 흔들림·초점 나감은 대부분 4.2 이상 */
