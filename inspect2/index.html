@@ -162,6 +162,8 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
   .typegrid { grid-template-columns:repeat(3, 1fr); gap:8px; }
   .typegrid button { padding:12px 4px; font-size:clamp(14px, 4vw, 17px); gap:3px; }
   .typegrid button .ic { font-size:clamp(24px, 7vw, 32px); }
+  .tip summary { cursor:pointer; list-style:none; }
+  .tip summary::-webkit-details-marker { display:none; }
   .tip { font-size:12px; color:#174a7c; background:#e8f1fb; border-radius:8px; padding:8px 10px; margin-top:10px; line-height:1.5; }
   @media (min-width:640px) { .typegrid { grid-template-columns:repeat(5, 1fr); } }
   @media (max-height:600px) { .typegrid button { padding:8px 4px; } .typegrid button .ic { font-size:22px; } }
@@ -405,7 +407,14 @@ if (/KAKAOTALK/i.test(navigator.userAgent)) { try { location.href = 'kakaotalk:/
       <h2 style="font-size:18px">📷 입고검사할 포장자재를 고르세요</h2>
       <div class="hint" style="margin:-6px 0 8px">종류 → 제품명 → 촬영하면 한도견본과 자동 비교합니다.</div>
       <div class="typegrid" id="typeGrid"></div>
-      <div class="tip">📌 같은 면·같은 방향으로, 자재 전체가 들어오게, 반사 없이 밝은 곳에서 찍어 주세요.</div>
+      <details class="tip" id="shotTip"><summary>📌 <b>촬영 요령</b> (눌러서 보기) — 짙은 색 판 위에서 찍으면 가장 정확합니다</summary>
+        <div style="margin-top:6px">
+        ① <b>바닥</b> : 짙은 남색·검은색 깔판 위에 올려놓고 찍으세요. 흰색·회색·나무 책상은 상표 테두리를 찾기 어렵습니다.<br>
+        ② <b>반사</b> : 형광등이 비치지 않게 휴대폰을 살짝 기울이거나 불빛을 등지고 찍으세요. 번들거리는 곳은 비교에서 빠집니다.<br>
+        ③ <b>그림자</b> : 휴대폰·손 그림자가 상표에 지지 않게, 위에서 조금 떨어져 찍으세요.<br>
+        ④ <b>흔들림</b> : 팔꿈치를 몸에 붙이고 숨을 멈춘 채 찍으세요. 어두우면 🔦 손전등을 켜세요.<br>
+        ⑤ 같은 면·같은 방향으로, 자재 전체가 들어오게 찍으세요.
+        </div></details>
     </div>
     <div class="queueBox"></div>
     <div id="homeMsg"></div>
@@ -2691,7 +2700,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.28-103';
+var APP_VER = '12.29-104';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -3756,9 +3765,13 @@ function rerunDiff(noDraw) {
       var same = function () { return S.cmp === c || (S.cmp && S.cmp.fineOrig === c); };
       for (var w = 0; w < 240 && same() && $('busy').style.display !== 'none'; w++) await sleep(250);
       if (!same()) return;
-      var nowC = S.cmp.res && S.cmp.res.ok ? S.cmp.res.count : r.count;
-      if (await askDlg('빛 반사가 있습니다', '사진의 약 ' + gp + '%가 빛 반사로 하얗게 되거나 번들거려 비교에서 뺐습니다.' + (nowC >= 4 ? '<br>다르다고 나온 곳 중 일부는 반사 때문일 수 있습니다.' : '') + '<br>휴대폰 각도를 조금 바꾸거나 불빛을 등지고 다시 찍으면 더 정확합니다.', '📷 다시 찍기', '그대로 보기')) retake();
-    }, 400);
+      var nowC = S.cmp.res && S.cmp.res.ok ? S.cmp.res.count : r.count, cc = S.cmp, dl = $('diffList');
+      cc.hold = 1; drawView(); if (dl) dl.style.display = 'none';   // 결과를 보여 주기 전에 먼저 물어봄
+      var again = await askDlg('빛 반사가 있습니다', '사진의 약 ' + gp + '%가 빛 반사로 하얗게 되거나 번들거려 비교에서 뺐습니다.' + (nowC >= 4 ? '<br>다르다고 나온 곳 중 일부는 반사 때문일 수 있습니다.' : '') + '<br>휴대폰 각도를 조금 바꾸거나 불빛을 등지고 다시 찍으면 더 정확합니다.', '📷 다시 찍기', '그대로 보기');
+      cc.hold = 0;
+      if (again) { retake(); return; }
+      if (S.cmp === cc) { drawView(); dl = $('diffList'); if (dl) dl.style.display = ''; }
+    }, 50);
   }
   // 그림자가 강하면 상표 가장자리가 바닥과 섞여 재단 모양을 확실히 잴 수 없음 → 불량으로 표시하지 않고 안내만
   if (c.cut && c.cut.bad && b0.shadeMin < 0.75) c.cut = { shadow: 1 };
@@ -3786,6 +3799,7 @@ function rerunDiff(noDraw) {
     if (r.blurMatch >= 1.2) m = '<div class="msg warn">⚠ 찍은 사진이 한도견본보다 <b>흐립니다</b>(초점·흔들림). 흐린 정도를 맞춰 비교했지만, 아주 작은 차이는 놓칠 수 있습니다. 정확하게 보려면 초점을 맞춰 📷 다시 찍어 주세요.</div>' + m;
     else if (r.blurMatch <= -1.2) m = '<div class="msg warn">⚠ <b>한도견본 사진이 흐립니다.</b> 흐린 정도를 맞춰 비교했습니다. [견본 등록관리]에서 견본을 선명하게 다시 찍으면 더 정밀해집니다.</div>' + m;
     if (r.glareRate > 0.01) m = '<div class="msg warn">⚠ <b>빛 반사</b>로 하얗게 되거나 번들거리는 부분(' + Math.round(r.glareRate * 100) + '%)은 비교에서 뺐습니다.' + (r.glareRate > 0.05 ? ' 반사가 넓으니 각도를 바꿔 📷 다시 찍는 것을 권합니다.' : '') + '</div>' + m;
+    if (r.softG) m += '<div class="hint" style="margin:-2px 0 4px">🟨 <b>노란 빗금</b> = 빛 반사로 비교에서 뺀 곳입니다. 그 자리는 눈으로 한 번 확인해 주세요.</div>';
     // 차이 위치 목록 (번호 · 대략 위치)
     if (r.count) {
       var pos = function (b) {
@@ -3823,14 +3837,27 @@ function renderDiffCanvas() {
     var gr = r.grid;
     g.fillStyle = 'rgba(255,0,0,0.13)';   // 옅게 칠해 아래 글자·무늬가 보이게
     for (var i = 0; i < gr.mask.length; i++) if (gr.mask[i]) g.fillRect((i % gr.gw) * gr.bs, Math.floor(i / gr.gw) * gr.bs, gr.bs, gr.bs);
+    drawGlareHatch(g);
     drawMarks(g);
   }
   if (exRects(c.excl).length && !c.sampleQuad) exRects(c.excl).forEach(function (q, k) { exRect(g, q.x * c.W, q.y * c.H, q.w * c.W, q.h * c.H, String(k + 1)); });
   return cv;
 }
 /* 빨간 네모와 번호 그리기 (차이 표시·번갈아·한도견본·입고품에 똑같이 사용) */
+/* 번들거림(빛 반사)으로 비교에서 뺀 곳 : 노란 빗금 → 눈으로 한 번 더 확인하게 */
+function drawGlareHatch(g) {
+  var c = S.cmp, r = c.res, sg = r && r.softG; if (!sg) return;
+  var tw = c.W / sg.w, th = c.H / sg.h, st = Math.max(6, Math.round(Math.max(c.W, c.H) / 90));
+  g.save(); g.beginPath();
+  for (var i = 0; i < sg.f.length; i++) if (sg.f[i]) g.rect((i % sg.w) * tw, Math.floor(i / sg.w) * th, tw + 0.5, th + 0.5);
+  g.clip();
+  g.fillStyle = 'rgba(255,214,0,0.18)'; g.fillRect(0, 0, c.W, c.H);
+  g.strokeStyle = 'rgba(230,160,0,0.85)'; g.lineWidth = Math.max(1.5, st / 4);
+  g.beginPath(); for (var d = -c.H; d < c.W; d += st) { g.moveTo(d, 0); g.lineTo(d + c.H, c.H); } g.stroke();
+  g.restore();
+}
 function drawMarks(g) {
-  var c = S.cmp, r = c.res; if (!r || !r.ok || !r.boxes.length) return;
+  var c = S.cmp, r = c.res; if (!r || !r.ok || !r.boxes.length || c.hold) return;   // hold : 반사로 다시 찍기를 묻는 동안 표시 숨김
   var mxL = Math.max(c.W, c.H), lw = Math.max(2, Math.round(mxL / 300)), p = lw * 2, fs = Math.max(16, Math.round(mxL / 28)), lh = Math.round(fs * 1.15);
   g.lineWidth = lw; g.strokeStyle = '#ff1744';
   g.font = 'bold ' + fs + 'px sans-serif';
