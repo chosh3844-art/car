@@ -2519,7 +2519,7 @@ function renderCmpInfo() {
 
 /* ---------- 앱 안 카메라 (vFlat 방식) ---------- */
 var CAM = { stream: null, track: null, on: false, torch: false, sampleSmall: null, live: null, loopId: 0, idleTimer: null, mode: 'inspect', auto: true, stableN: 0, prevQ: null, shooting: false };
-var APP_VER = '12.28-95';
+var APP_VER = '12.28-96';
 var AUTO_N = 5;   // 같은 자리에 몇 번 연속 잡히면 자동 촬영 (약 1초)
 var AUTO_SCAN_N = 3;   // 한도견본 스캔은 더 빨리 (약 0.3~0.5초)
 function retake() { if (S.sel) openCam(S.sel.id); }
@@ -2540,7 +2540,8 @@ async function openCam(id) {
   $('camTorch').style.display = 'none';
   setCamStatus('카메라 켜는 중…', '');
   $('camSample').innerHTML = '';
-  CAM.live = null; CAM.sampleSmall = null; CAM.sampleMid = null; CAM.sampleImg = null; CAM.trackQ = null; CAM.gaSmall = null;
+  CAM.live = null; CAM.sampleSmall = null; CAM.sampleMid = null; CAM.sampleImg = null; CAM.trackQ = null; CAM.gaSmall = null; CAM.liveShape = null;
+  try { CAM.selShape = S.sel ? sampleMeta(S.sel).s : null; } catch (eS) { CAM.selShape = null; }   // 견본 윤곽(둥근 모서리 상표)
   CAM.ghost = 0;   // 견본 겹치기 기능 사용 안 함
   CAM.mode = 'inspect'; $('camSampBox').style.visibility = 'visible';
   loadImg(s.photoId).then(async function (src) {
@@ -2623,7 +2624,7 @@ async function openScanCam() {
   $('camFallback').style.display = 'none';
   $('camTorch').style.display = 'none';
   $('camSample').innerHTML = ''; $('camSampBox').style.visibility = 'hidden';
-  CAM.mode = 'scan'; CAM.scanTrack = null; CAM.scanN = 0; CAM.live = null; CAM.sampleSmall = null; CAM.sampleMid = null; CAM.sampleImg = null; CAM.ghost = 0;
+  CAM.mode = 'scan'; CAM.liveShape = null; CAM.selShape = null; CAM.scanTrack = null; CAM.scanN = 0; CAM.live = null; CAM.sampleSmall = null; CAM.sampleMid = null; CAM.sampleImg = null; CAM.ghost = 0;
   setCamStatus('카메라 켜는 중…', '');
   await startCam('견본을 바탕(책상)과 다른 색 위에 놓고 전체가 보이게 비춰 주세요');
 }
@@ -2680,6 +2681,7 @@ function trackStable(quad, need) {
   if (net > 0.075) return false;   // 한쪽으로 움직이는 중이면 찍지 않음
   return vel < 0.06 || held > hold + 400;
 }
+function camDraw(g, R, quad, n) { if (n && n.length >= 6) drawOutline(g, R, quad, n, '#2ee66b'); else drawQuad(g, R, quad, '#2ee66b'); }
 function drawQuad(g, R, quad, color) {
   quad = smoothQ(quad) || quad;
   var sq = quad.map(function (p) { return { x: R.x + p.x * R.s, y: R.y + p.y * R.s }; });
@@ -2688,6 +2690,27 @@ function drawQuad(g, R, quad, color) {
   g.lineWidth = 4; g.strokeStyle = color; g.stroke();
   sq.forEach(function (p) { g.beginPath(); g.arc(p.x, p.y, 9, 0, Math.PI * 2); g.fillStyle = color; g.fill(); });
 }
+/* 윤곽선 : 네 모서리 기준 비율 좌표로 바꿔 두면, 테두리를 따라가는 동안 모서리만 알아도 윤곽을 그릴 수 있음 */
+function shapeToUnit(shape, quad) {
+  var h = solveHomography(quad, [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
+  if (!h) return null;
+  return shape.map(function (p) { var w = h[6] * p.x + h[7] * p.y + 1; return { x: (h[0] * p.x + h[1] * p.y + h[2]) / w, y: (h[3] * p.x + h[4] * p.y + h[5]) / w }; });
+}
+function keepLiveShape(r, k) {   // r : 테두리 찾은 결과 (작은 그림 좌표), k : 영상 좌표로 바꾸는 배율
+  if (!r) return;
+  if (r.shape) { var n = shapeToUnit(r.shape, r.quad); if (n) CAM.liveShape = { n: n, t: Date.now() }; }
+  else if (r.score >= 0.85 && !r.touch) CAM.liveShape = null;   // 반듯한 네모 자재
+}
+/* 둥근 모서리 등 실제 윤곽선을 따라 그리기 (n : 네 모서리 기준 비율 좌표) */
+function drawOutline(g, R, quad, n, color) {
+  quad = smoothQ(quad) || quad;
+  var h = solveHomography([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }], quad);
+  if (!h) { drawQuad(g, R, quad, color); return; }
+  var sp = n.map(function (p) { var w = h[6] * p.x + h[7] * p.y + 1; return { x: R.x + (h[0] * p.x + h[1] * p.y + h[2]) / w * R.s, y: R.y + (h[3] * p.x + h[4] * p.y + h[5]) / w * R.s }; });
+  g.beginPath(); sp.forEach(function (p, i) { if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.closePath();
+  g.fillStyle = color === '#2ee66b' ? 'rgba(46,230,107,.32)' : 'rgba(255,193,7,.22)'; g.fill();
+  g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = color; g.stroke();
+}
 /* 영상 한 장면에서 자재 테두리 찾기 (영상 좌표로 돌려줌) */
 function paperInFrame(v, R, small) {
   var f = 360 / Math.max(R.vw, R.vh);
@@ -2695,6 +2718,7 @@ function paperInFrame(v, R, small) {
   small.getContext('2d').drawImage(v, 0, 0, small.width, small.height);
   var r = detectPaper(pixels(small), small.width, small.height);
   if (!r || r.score < 0.7 || r.area < 0.06) return null;
+  keepLiveShape(r);
   var quad = r.quad.map(function (p) { return { x: p.x / f, y: p.y / f }; });
   var glare = 0;
   try { glare = glareFrac(pixels(small), small.width, small.height, r.quad); } catch (e) { }
@@ -2980,6 +3004,7 @@ function paperTrack(v, R, ps) {
     wkPost(PW, { cmd: 'paper', d: RD, w: rc.width, h: rc.height }, [RD.buffer], function (m) {
       var r = m && m.res;
       if (!CAM.pTrack || !r || r.score < 0.85 || r.touch > 0 || r.area < 0.08) return;
+      keepLiveShape(r);
       var nq = r.quad.map(function (p) { return { x: p.x / fR, y: p.y / fR }; }), cq = CAM.pTrack.q;
       var dg = Math.hypot(cq[2].x - cq[0].x, cq[2].y - cq[0].y) || 1, off = 0;
       for (var i = 0; i < 4; i++) off = Math.max(off, Math.hypot(nq[i].x - cq[i].x, nq[i].y - cq[i].y));
@@ -3060,7 +3085,7 @@ async function camLoop(id) {
       g.clearRect(0, 0, ov.width, ov.height);
       if (pq && !pq.touch) {
         CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
-        drawQuad(g, R, pq.quad, '#2ee66b');
+        camDraw(g, R, pq.quad, CAM.liveShape && Date.now() - CAM.liveShape.t < 2000 ? CAM.liveShape.n : null);
         var go = trackStable(pq.quad, pq.good ? AUTO_SCAN_N : AUTO_N);
         if (pq.glare > 0.08) setCamStatus('✔ 테두리 찾음 · 빛 반사가 보이면 각도를 조금 바꿔 주세요', 'ok');
         else setCamStatus(CAM.auto ? '✔ 테두리 찾음 — 가만히 계시면 자동 촬영' : '✔ 테두리를 찾았습니다 — 촬영하세요', 'ok');
@@ -3068,7 +3093,7 @@ async function camLoop(id) {
       } else if (pq) {
         // 화면 끝에 닿아도 찾은 테두리는 바로 보여 줌 (자동 촬영만 기다림)
         CAM.live = { quad: pq.quad, t: Date.now(), vw: R.vw, vh: R.vh };
-        drawQuad(g, R, pq.quad, '#2ee66b');
+        camDraw(g, R, pq.quad, CAM.liveShape && Date.now() - CAM.liveShape.t < 2000 ? CAM.liveShape.n : null);
         trackStable(null);
         setCamStatus('견본이 화면 끝에 닿았습니다 — 조금 멀리서 찍어 주세요', '');
       } else {
@@ -3153,7 +3178,8 @@ async function camLoop(id) {
       for (var qi = 0; qi < 4 && !far; qi++) far = CAM.ver.every(function (p) { return Math.hypot(p.x - showQ[qi].x, p.y - showQ[qi].y) > dg * 0.08; });
       if (far) showQ = CAM.ver;
     }
-    if (showQ) drawQuad(g, R, showQ, '#2ee66b');
+    // 입고검사 : 등록된 견본 윤곽선(둥근 모서리 등)을 견본 자리에 맞춰 그림
+    if (showQ) camDraw(g, R, showQ, CAM.selShape || (CAM.liveShape && Date.now() - CAM.liveShape.t < 2000 ? CAM.liveShape.n : null));
     // 손떨림 보정 : 가만히 있는지는 테두리로 계속 재고(확인이 잠깐 끊겨도 처음부터 다시 세지 않음), 찍는 것은 견본 확인이 된 때만
     var go2 = trackStable(showQ);
     if (!verified) setArm(0);
